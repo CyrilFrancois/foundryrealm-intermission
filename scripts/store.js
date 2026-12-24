@@ -2,12 +2,13 @@
 // Pure: every read, write and coin goes through `io`, which main.js gives from Foundry and the tests from memory.
 //
 // Each person writes only on an actor they own (Foundry's server refuses anything else):
-//   a character's actor  entries.<id>   the plan: id, act, who, for, params, payer, note, roll
+//   a character's actor  entries.<id>   the plan: id, round, act, who, for, params, payer, note, roll
 //   the party's actor    entries.<id>   an NPC's service nobody in particular asked for
-//                        table          { schema, title, days, npcs, custom }
+//                        table          { schema, round, title, days, npcs, custom }
 //                        overrides.<id>, dcs.<id>   the GM's price and days, the GM's DC
 //                        payments.<id>  { state: paying | paid | refunding, cp, from, purse, minutes, entry, by, at, got (its scrolls were given) }
 // An id starts with its holder's (« <actor id>-… » or « party-… »), so nobody can plan under another's id.
+// « New intermission » starts a new round: a plan of another round counts for nothing, wherever its actor was.
 //
 // io: { user: { name, isGM, isActiveGM, characters: [id] }, party() → { id, flags } | null, characters() → [{ id, uuid, flags, … }],
 //   reserve() → { uuid, cp } | null, purse(uuid) → { uuid, cp } | null, write(actorId, { set: { path: value }, del: [path] }),
@@ -32,7 +33,7 @@ export const entryId = (state, request) => `${holderOf(findActivity(state, reque
 /** The plan as written down: never the dice of a secret check, only the message that holds them. */
 function planOf(state, e) {
   const { id, act, who, for: asker, params, payer, note, roll } = e;
-  return { id, act, who, for: asker, params, payer, note, roll: C.checkOf(state, e)?.secret ? NO_DICE(roll) : roll };
+  return { id, round: state.round, act, who, for: asker, params, payer, note, roll: C.checkOf(state, e)?.secret ? NO_DICE(roll) : roll };
 }
 
 /** The flags of the party and its characters → core.js's state. What is not well made, or not where it belongs, is left out. */
@@ -40,6 +41,7 @@ export function assemble(io) {
   const party = io.party(), flags = party?.flags ?? {}, people = party ? io.characters() : [], table = flags.table ?? {};
   let state = C.createIntermission({ days: 0, title: String(table.title ?? ""), npcs: table.npcs ?? [], custom: table.custom ?? [],
     characters: people.map(({ flags: _, ...c }) => c) });
+  state.round = String(table.round ?? "");
   if (Number.isInteger(table.days)) try { state = C.setDays(state, table.days); } catch { /* unreadable: 0 day, the GM types it again */ }
   const payments = Object.fromEntries(Object.entries(flags.payments ?? {}).filter(([, p]) => STATUS[p?.state] && p.entry));
   const rolled = (e, roll) => {
@@ -56,7 +58,7 @@ export function assemble(io) {
   };
   const live = [["party", flags.entries], ...people.map((c) => [c.id, c.flags?.entries])];
   for (const [holder, entries] of live) for (const [key, raw] of Object.entries(entries ?? {})) {
-    if (!raw || typeof raw !== "object" || raw.id !== key || !goodId(key, holder)) continue;
+    if (!raw || typeof raw !== "object" || raw.id !== key || !goodId(key, holder) || String(raw.round ?? "") !== state.round) continue;
     if (payments[key]) { paid(key, raw); continue; }
     if (holderOf(findActivity(state, raw.act)?.kind, raw) !== holder) continue;
     try { state = C.addEntry(state, raw); } catch { continue; }
@@ -137,8 +139,9 @@ export function createStore(io) {
     const state = assemble(io), { id, flags } = party();
     if (Object.values(flags.payments ?? {}).some((p) => p?.state !== "paid")) throw fail("interrupted");
     await io.say("summary", { ...state, entries: state.entries.map((e) => ({ ...e, roll: planOf(state, e).roll })) });
+    // The round and the payments in one write, first: a paid entry never becomes payable again, even if we stop here.
+    await io.write(id, { set: { "table.round": newId() }, del: ["entries", "overrides", "dcs", "payments"] });
     for (const c of io.characters()) if (Object.keys(c.flags?.entries ?? {}).length) await io.write(c.id, { del: ["entries"] });
-    await io.write(id, { del: ["entries", "overrides", "dcs", "payments"] }); // last: a paid entry never becomes payable again
   });
 
   /** The scrolls of a paid batch whose check succeeded go in the inventory, once: noted on the payment, where only the GM writes. */
@@ -166,7 +169,7 @@ export function createStore(io) {
     const next = C[action](state, ...args), gm = party();
     if (TABLE.includes(action)) {
       const { days, title, npcs, custom } = next;
-      return io.write(gm.id, { set: { table: { schema: C.SCHEMA, title, days, npcs, custom } } });
+      return io.write(gm.id, { set: { table: { schema: C.SCHEMA, round: state.round, title, days, npcs, custom } } });
     }
     if (action === "removeEntry") {
       await io.write(actorOf(state, entryIn(state, id)), { del: [`entries.${id}`] });

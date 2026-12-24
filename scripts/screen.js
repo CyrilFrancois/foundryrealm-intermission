@@ -107,7 +107,7 @@ export function renderScreen(store, t, lang = "en", open = new Set()) {
   const ctx = { t, lang, store, state, view, open };
   const days = isGM ? `<input type="number" min="0" max="3650" step="1" value="${dayCount}" data-change="setDays" aria-label="${esc(t("Days"))}">` : `<strong>${dayCount}</strong>`;
   const fact = (label, cp, short) => `<div><dt>${esc(label)}</dt><dd${short ? ' class="is-short"' : ""}>${cp === null ? "?" : esc(formatCp(cp, lang))}</dd></div>`;
-  const gold = open.has("gold"), found = r.nowCp !== null, priced = view.rows.filter((x) => x.costCp || x.entry.status !== "planned" || x.why.some((w) => w.code === "noPrice"));
+  const gold = open.has("gold"), found = r.nowCp !== null, priced = view.rows.filter((x) => x.costCp || x.entry.override?.costCp != null || x.entry.status !== "planned" || x.why.some((w) => w.code === "noPrice"));
   return `<div class="frinter">
   <header class="frinter-top"><h2>${esc(state.title || t("Title"))}</h2><label>${esc(t("Days"))} ${days}</label></header>
   <p class="frinter-message" role="status" aria-live="polite"></p>
