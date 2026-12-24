@@ -1,0 +1,117 @@
+// The PF2e Remaster activities of an intermission: what each costs in days and gold, and what it needs.
+// Every entry names its rule; figures were read on Archives of Nethys on 2026-12-24. An entry's `quote(params, ctx)`
+// returns { minutes, costCp, gainCp?, problems: [code] }. No rules text is copied: names, numbers and links only.
+import { GP } from "./money.js";
+
+export const DAY = 480; // one downtime day of work = 8 hours (Treat Disease and Subsist count a day's work as 8 hours)
+const HOUR = 60;
+const WEEK = 7 * DAY;
+export const MONTH_DAYS = 30; // « at least a month » (Rules 2450): the GM can change it on the entry
+const AON = "https://2e.aonprd.com";
+const rule = (path, book) => ({ url: AON + path, book });
+
+// Table 4-2 Income Earned, in copper: [failed, trained, expert, master, legendary]. Row 21 = level 20 critical success.
+export const INCOME = [
+  [1, 5, 5, 5, 5], [2, 20, 20, 20, 20], [4, 30, 30, 30, 30], [8, 50, 50, 50, 50], [10, 70, 80, 80, 80],
+  [20, 90, 100, 100, 100], [30, 150, 200, 200, 200], [40, 200, 250, 250, 250], [50, 250, 300, 300, 300],
+  [60, 300, 400, 400, 400], [70, 400, 500, 600, 600], [80, 500, 600, 800, 800], [90, 600, 800, 1000, 1000],
+  [100, 700, 1000, 1500, 1500], [150, 800, 1500, 2000, 2000], [200, 1000, 2000, 2800, 2800],
+  [250, 1300, 2500, 3600, 4000], [300, 1500, 3000, 4500, 5500], [400, 2000, 4500, 7000, 9000],
+  [600, 3000, 6000, 10000, 13000], [800, 4000, 7500, 15000, 20000], [0, 5000, 9000, 17500, 30000],
+];
+export const LEARN_SPELL_GP = [2, 2, 6, 16, 36, 70, 140, 300, 650, 1500, 7000]; // Table 4-3, by rank (0 = cantrip)
+export const FORMULA_CP = [50, ...[1, 2, 3, 5, 8, 13, 18, 25, 35, 50, 70, 100, 150, 225, 325, 500, 750, 1200, 2000, 3500].map((g) => g * GP)]; // Table 6-13
+export const SPELLCASTING_GP = [0, 3, 7, 18, 40, 80, 160, 360, 720, 1800]; // Spellcasting Services, by rank
+export const HEALING_POTIONS = [{ id: "minor", level: 1, gp: 4 }, { id: "lesser", level: 3, gp: 12 }, { id: "moderate", level: 6, gp: 50 }, { id: "greater", level: 12, gp: 400 }, { id: "major", level: 18, gp: 5000 }];
+
+const int = (v, lo, hi, def = lo) => {
+  const n = v === "" || v == null ? NaN : Math.trunc(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def;
+};
+/** Income for one day at a task level and proficiency rank (1 trained … 4 legendary). */
+export const incomeCp = (level, rank) => INCOME[int(level, 0, 21)][int(rank, 1, 4)];
+export const craftRankNeeded = (level) => (level >= 17 ? 4 : level >= 9 ? 3 : 1);
+
+/**
+ * Craft (Actions 2385), planned on a success: set-up 2 days (1 with the formula); half the Price at once; the other
+ * half paid, or lowered by the Income Earned value of the crafter's own level for each extra day.
+ * A batch of up to four of the same consumable takes one set-up (Skills 37).
+ */
+export function craftQuote({ priceCp = 0, itemLevel = 0, qty = 1, formula = false, consumable = false, extraDays = 0, magical = false, alchemical = false }, who = {}) {
+  const problems = [];
+  const rank = who.skills?.crafting ?? 0;
+  const n = int(qty, 1, 99);
+  const batches = consumable ? Math.ceil(n / 4) : n;
+  const total = Math.max(0, Math.round(priceCp)) * n;
+  const half = Math.ceil(total / 2);
+  const extra = int(extraDays, 0, 3650);
+  const lower = extra * (rank ? incomeCp(who.level ?? 0, rank) : 0);
+  if (rank < craftRankNeeded(itemLevel)) problems.push("craftRank");
+  if (itemLevel > (who.level ?? 0)) problems.push("itemLevel");
+  if (magical && !who.feats?.includes("magical-crafting")) problems.push("magicalCrafting");
+  if (alchemical && !who.feats?.includes("alchemical-crafting")) problems.push("alchemicalCrafting");
+  if (!total) problems.push("noPrice");
+  return { minutes: (batches * (formula ? 1 : 2) + extra) * DAY, costCp: half + Math.max(0, total - half - lower), problems };
+}
+
+const f = (key, type, extra = {}) => ({ key, type, ...extra });
+const days = (max = 365) => f("days", "int", { min: 1, max, def: 1 });
+const RANK = f("rank", "int", { min: 1, max: 10, def: 1 });
+
+/** kind « character »: spends a character's days. kind « npc »: an NPC does it, on their own days. */
+export const CATALOGUE = [
+  { id: "craft", kind: "character", skill: "crafting", place: "workshop", rule: rule("/Actions.aspx?ID=2385", "Player Core 237"),
+    fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("itemLevel", "int", { min: 0, max: 20, def: 1 }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("extraDays", "int", { min: 0, max: 365, def: 0 }), f("formula", "bool"), f("consumable", "bool"), f("magical", "bool"), f("alchemical", "bool")],
+    quote: (p, c) => craftQuote(p, c.who) },
+  { id: "earn-income", kind: "character", rule: rule("/Actions.aspx?ID=2364", "Player Core 228"),
+    fields: [days(), f("taskLevel", "int", { min: 0, max: 20, def: 1 }), f("skill", "skill")],
+    quote: (p, c) => {
+      const rank = c.who?.skills?.[p.skill] ?? 0;
+      return { minutes: p.days * DAY, costCp: 0, gainCp: rank ? p.days * incomeCp(p.taskLevel, rank) : 0, problems: rank ? [] : ["skillUntrained"] };
+    } },
+  { id: "learn-spell", kind: "character", place: "teacher", rule: rule("/Actions.aspx?ID=2366", "Player Core 230"),
+    fields: [f("item", "text"), RANK], quote: (p) => ({ minutes: p.rank * HOUR, costCp: LEARN_SPELL_GP[p.rank] * GP, problems: [] }) },
+  { id: "retrain-feat", kind: "character", place: "teacher", rule: rule("/Rules.aspx?ID=2448", "Player Core 441"), fields: [f("item", "text")], quote: () => ({ minutes: WEEK, costCp: 0, problems: [] }) },
+  { id: "retrain-skill", kind: "character", place: "teacher", rule: rule("/Rules.aspx?ID=2449", "Player Core 441"), fields: [f("item", "text")], quote: () => ({ minutes: WEEK, costCp: 0, problems: [] }) },
+  { id: "retrain-class", kind: "character", place: "teacher", rule: rule("/Rules.aspx?ID=2450", "Player Core 441"), fields: [f("item", "text"), f("major", "bool")], quote: (p) => ({ minutes: p.major ? MONTH_DAYS * DAY : WEEK, costCp: 0, problems: [] }) },
+  { id: "transfer-rune", kind: "character", skill: "crafting", place: "workshop", rule: rule("/Rules.aspx?ID=3166", "GM Core 225"),
+    fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("runestone", "bool")],
+    quote: (p, c) => ({ minutes: DAY, costCp: p.runestone ? 0 : Math.ceil(p.priceCp / 10), problems: [...(p.priceCp ? [] : ["noPrice"]), ...(c.who?.feats?.includes("magical-crafting") ? [] : ["magicalCrafting"])] }) },
+  { id: "treat-disease", kind: "character", skill: "medicine", rule: rule("/Actions.aspx?ID=2397", "Player Core 242"), fields: [days()], quote: (p, c) => ({ minutes: p.days * DAY, costCp: 0, problems: c.who?.skills?.medicine ? [] : ["skillUntrained"] }) },
+  { id: "forgery", kind: "character", skill: "society", rule: rule("/Actions.aspx?ID=2402", "Player Core 244"), fields: [f("item", "text"), f("days", "int", { min: 1, max: 7, def: 1 })], quote: (p, c) => ({ minutes: p.days * DAY, costCp: 0, problems: c.who?.skills?.society ? [] : ["skillUntrained"] }) },
+  { id: "subsist", kind: "character", rule: rule("/Actions.aspx?ID=2368", "Player Core 232"), fields: [days()], quote: (p) => ({ minutes: p.days * DAY, costCp: 0, problems: [] }) },
+  { id: "rest", kind: "character", rule: rule("/Actions.aspx?ID=2633", "Player Core 440"), fields: [days()], quote: (p) => ({ minutes: p.days * DAY, costCp: 0, problems: [] }) },
+  { id: "shopping", kind: "character", place: "shop", rule: rule("/Rules.aspx?ID=2451", "Player Core 441"), fields: [f("item", "text"), f("priceCp", "price")], quote: (p) => ({ minutes: DAY, costCp: p.priceCp || 0, problems: [] }) },
+  { id: "gather-information", kind: "character", skill: "diplomacy", rule: rule("/Actions.aspx?ID=2391", "Player Core 239"), fields: [f("item", "text")], quote: () => ({ minutes: 2 * HOUR, costCp: 0, problems: [] }) },
+  { id: "repair", kind: "character", skill: "crafting", rule: rule("/Actions.aspx?ID=2384", "Player Core 236"), fields: [f("item", "text")], quote: (p, c) => ({ minutes: 10, costCp: 0, problems: c.who?.skills?.crafting ? [] : ["skillUntrained"] }) },
+
+  // An NPC's item is bought at its full Price (Rules 2146, 2617). The rules give no time for an NPC's work: the default
+  // is Craft's own set-up of 2 days, which the GM changes on the entry.
+  { id: "npc-forge", kind: "npc", place: "workshop", rule: rule("/Rules.aspx?ID=2617", "GM Core 48"),
+    fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("days", "int", { min: 1, max: 365, def: 2 })],
+    quote: (p) => ({ minutes: p.days * DAY, costCp: p.priceCp * p.qty, problems: p.priceCp ? [] : ["noPrice"] }) },
+  { id: "npc-potion", kind: "npc", place: "alchemist", rule: rule("/Equipment.aspx?ID=2943", "GM Core 259"),
+    fields: [f("potion", "choice", { choices: HEALING_POTIONS.map((x) => x.id), def: "minor" }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("days", "int", { min: 0, max: 365, def: 0 })],
+    quote: (p) => ({ minutes: p.days * DAY, costCp: (HEALING_POTIONS.find((x) => x.id === p.potion)?.gp ?? 0) * GP * p.qty, problems: [] }) },
+  { id: "npc-spell", kind: "npc", place: "temple", rule: rule("/Rules.aspx?ID=2217", "Player Core 295"),
+    fields: [f("item", "text"), { ...RANK, max: 9 }, f("extraCp", "price")], quote: (p) => ({ minutes: 0, costCp: SPELLCASTING_GP[p.rank] * GP + (p.extraCp || 0), problems: [] }) },
+  { id: "npc-formula", kind: "npc", place: "workshop", rule: rule("/Rules.aspx?ID=2214", "Player Core 294"),
+    fields: [f("item", "text"), f("itemLevel", "int", { min: 0, max: 20, def: 1 })], quote: (p) => ({ minutes: HOUR, costCp: FORMULA_CP[p.itemLevel], problems: [] }) },
+  { id: "npc-errand", kind: "npc", rule: rule("/Equipment.aspx?ID=67", "Core Rulebook 294 (legacy)"),
+    fields: [f("item", "text"), days(), f("skilled", "bool"), f("danger", "bool")],
+    quote: (p) => ({ minutes: p.days * DAY, costCp: p.days * (p.skilled ? 50 : 10) * (p.danger ? 2 : 1), problems: [] }) },
+];
+
+/** Raw form or stored values to the typed parameters a quote expects (missing or absurd values become the default). */
+export function cleanParams(def, raw = {}) {
+  const out = {};
+  for (const x of def.fields ?? []) {
+    const v = raw[x.key];
+    if (x.type === "int") out[x.key] = int(v, x.min, x.max, x.def ?? x.min);
+    else if (x.type === "bool") out[x.key] = v === true || v === "on" || v === "true";
+    else if (x.type === "price") out[x.key] = Math.max(0, Math.round(Number(v) || 0));
+    else if (x.type === "choice") out[x.key] = x.choices.includes(v) ? v : x.def;
+    else out[x.key] = String(v ?? "").slice(0, 200);
+  }
+  return out;
+}
