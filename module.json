@@ -1,0 +1,17 @@
+{
+  "id": "foundryrealm-intermission",
+  "title": "Intermission (PF2e)",
+  "description": "The days between two missions: each character's activities with their days, a button for the check, and what the team reserve pays. For the Pathfinder 2e system.",
+  "version": "0.1.0",
+  "compatibility": { "minimum": "14", "verified": "14.371" },
+  "relationships": {
+    "systems": [{ "id": "pf2e", "type": "system", "compatibility": { "minimum": "8.7.2", "verified": "8.7.2" } }]
+  },
+  "authors": [{ "name": "Cyril François", "url": "https://github.com/CyrilFrancois" }],
+  "esmodules": ["scripts/main.js"],
+  "styles": ["styles/intermission.css"],
+  "languages": [
+    { "lang": "en", "name": "English", "path": "lang/en.json" },
+    { "lang": "fr", "name": "Français", "path": "lang/fr.json" }
+  ]
+}

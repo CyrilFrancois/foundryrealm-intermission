@@ -4,7 +4,8 @@
 // State: { schema, title, days, characters: [{ id, name, level, skills: { slug: rank 0–4 }, feats: [slug], coinsCp }],
 //   npcs: [{ id, name, building, buildingId, services: [activity id] }], custom: [activity made by the GM], entries }
 // Entry: { id, act, who (character or NPC id), for (character id who asked, optional), params, payer: "reserve"|"character",
-//   note, override: { days, costCp } (GM only), dc (the GM's, null = the rule's), roll: { die, total } or null, status: "planned"|"confirmed", paid: { cp, from, minutes } }
+//   note, override: { days, costCp } (GM only), dc (the GM's, null = the rule's), roll: { die, total, message } or null (null dice: the message
+//   holds a secret result), got (scrolls received), status: "planned"|"paying"|"confirmed"|"refunding" (store.js), paid: { cp, from, minutes } }
 import { CATALOGUE, cleanParams, DAY } from "./rules.js";
 export { DAY };
 export const SCHEMA = 1;
@@ -56,6 +57,26 @@ export function removeCustom(state, id) {
   return { ...clone(state), custom: state.custom.filter((c) => c.id !== id) };
 }
 
+const usedBy = (state, id) => state.entries.some((e) => e.who === id && findActivity(state, e.act)?.kind === "npc");
+/** The GM adds or edits an NPC; what is not given stays as it was. A service someone has asked for cannot be dropped. */
+export function setNpc(state, { id, ...given }) {
+  const old = findPerson(state, "npc", id), npc = { name: "", building: "", buildingId: null, services: [], ...old, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) };
+  const name = String(npc.name ?? "").trim().slice(0, 80);
+  if (!/^[\w-]+$/.test(String(id ?? ""))) throw fail("badId");
+  if (!name) throw fail("noName");
+  const known = CATALOGUE.filter((a) => a.kind === "npc").map((a) => a.id);
+  const made = { id, name, building: String(npc.building ?? "").trim().slice(0, 80), buildingId: npc.buildingId ? String(npc.buildingId).slice(0, 200) : null, services: known.filter((s) => npc.services?.includes(s)) };
+  if (state.entries.some((e) => e.who === id && known.includes(e.act) && !made.services.includes(e.act))) throw fail("inUse");
+  const next = clone(state);
+  if (old) next.npcs[state.npcs.indexOf(old)] = made; else next.npcs.push(made);
+  return next;
+}
+export function removeNpc(state, id) {
+  if (!findPerson(state, "npc", id)) throw fail("noPerson");
+  if (usedBy(state, id) || state.custom.some((c) => c.npc === id)) throw fail("inUse");
+  return { ...clone(state), npcs: clone(state.npcs.filter((n) => n.id !== id)) };
+}
+
 /** May this NPC be asked for this activity? A GM activity tied to an NPC is that NPC's only. */
 export const offers = (npc, act) => act.kind === "npc" && (act.gm ? act.npc === npc.id : !!npc.services?.includes(act.id));
 
@@ -82,14 +103,16 @@ export function addEntry(state, { id, act, who, for: asker = null, params = {}, 
 }
 const entryOf = (state, id) => state.entries.find((e) => e.id === id) ?? (() => { throw fail("noEntry"); })();
 
+const INTERRUPTED = ["paying", "refunding"];
+const stillPlanned = (e) => { if (e.status !== "planned") throw fail(INTERRUPTED.includes(e.status) ? "interrupted" : "alreadyConfirmed"); };
 export function removeEntry(state, id) {
-  if (entryOf(state, id).status === "confirmed") throw fail("alreadyConfirmed");
+  stillPlanned(entryOf(state, id));
   return { ...clone(state), entries: clone(state.entries.filter((e) => e.id !== id)) };
 }
 
 /** GM only: another price or duration for one entry (a discount, a slower smith); null gives the rule's back. */
 export function overrideEntry(state, id, override) {
-  if (entryOf(state, id).status === "confirmed") throw fail("alreadyConfirmed");
+  stillPlanned(entryOf(state, id));
   if (override) {
     if (override.days != null && wholeDays(override.days) === null) throw fail("badDays");
     if (override.costCp != null && !validCp(override.costCp)) throw fail("badPrice");
@@ -107,12 +130,12 @@ export function degree(die, total, dc) {
   const step = total >= dc + 10 ? 3 : total >= dc ? 2 : total <= dc - 10 ? 0 : 1;
   return DEGREES[Math.min(3, Math.max(0, step + (die === 20 ? 1 : die === 1 ? -1 : 0)))];
 }
-/** { skill, dc, ruleDc, secret, roll, outcome } of an entry, or null when its activity needs no check. */
+/** { skill, by (the character who rolls: for an NPC's activity, the one who asked), dc, ruleDc, secret, roll, outcome } of an entry, or null when its activity needs no check. */
 export function checkOf(state, entry) {
   const def = findActivity(state, entry.act), c = def?.check?.(cleanParams(def, entry.params));
   if (!c) return null;
   const dc = entry.dc ?? c.dc, roll = entry.roll ?? null;
-  return { skill: c.skill, dc, ruleDc: c.dc, secret: !!c.secret, roll, outcome: roll && dc !== null ? degree(roll.die, roll.total, dc) : null };
+  return { skill: c.skill, by: def.kind === "npc" ? entry.for : entry.who, dc, ruleDc: c.dc, secret: !!c.secret, roll, outcome: roll && roll.die !== null && dc !== null ? degree(roll.die, roll.total, dc) : null };
 }
 /** GM only: another DC for this entry; null gives the rule's back. */
 export function setDc(state, id, dc) {
@@ -125,14 +148,15 @@ export function setDc(state, id, dc) {
 /** Why this check cannot be rolled now, or null. */
 export function rollRefusal(state, id) {
   const e = entryOf(state, id), c = checkOf(state, e);
-  return !c ? "noCheck" : c.roll ? "alreadyRolled" : c.dc === null ? "noDc" : !c.skill || quote(state, e).problems.includes("skillUntrained") ? "skillUntrained" : null;
+  return !c ? "noCheck" : c.roll ? "alreadyRolled" : c.dc === null ? "noDc" : !c.by ? "noRoller" : !c.skill || quote(state, e).problems.includes("skillUntrained") ? "skillUntrained" : null;
 }
-export function recordRoll(state, id, { die, total } = {}) {
+export function recordRoll(state, id, { die, total, message = null } = {}) {
   const why = rollRefusal(state, id);
   if (why) throw fail(why);
-  if (!Number.isInteger(die) || die < 1 || die > 20 || !Number.isInteger(total)) throw fail("badRoll");
+  const hidden = die === null && total === null && !!message; // a secret result stays in its chat message
+  if (!hidden && (!Number.isInteger(die) || die < 1 || die > 20 || !Number.isInteger(total))) throw fail("badRoll");
   const next = clone(state);
-  entryOf(next, id).roll = { die, total };
+  entryOf(next, id).roll = { die, total, message };
   return next;
 }
 /** GM only: the check may be rolled again. */
@@ -175,7 +199,7 @@ export function budget(state, who) {
     if (e.who !== who) continue;
     const q = quote(state, e);
     used += q.minutes;
-    if (e.status === "confirmed" || !q.costCp) firm += q.minutes;
+    if (e.status !== "planned" || !q.costCp) firm += q.minutes;
   }
   return { total, used, firm, left: total - used };
 }
@@ -183,17 +207,19 @@ export function budget(state, who) {
 const payerOf = (entry, def) => (entry.payer === "reserve" ? "reserve" : def?.kind === "npc" ? entry.for : entry.who);
 const purseCp = (state, from, reserveCp) => (from === "reserve" ? reserveCp : findPerson(state, "character", from)?.coinsCp ?? 0);
 
-/** Why an entry cannot be confirmed now (empty list = it can). `reserveCp` is the live content of the team reserve. */
+/** Why an entry cannot be confirmed now (empty list = it can). `reserveCp` is the live content of the team reserve, null when no reserve was found. */
 export function refusals(state, id, reserveCp) {
   const e = entryOf(state, id);
   if (e.status === "confirmed") return [{ code: "alreadyConfirmed" }];
+  if (INTERRUPTED.includes(e.status)) return [{ code: "interrupted" }];
   const q = quote(state, e);
   const out = q.problems.map((code) => ({ code }));
   // free activities are never confirmed, but their days are taken (this entry's own days are not counted against it)
   const free = state.days * DAY - budget(state, e.who).firm + (q.costCp ? 0 : q.minutes);
   if (q.minutes > 0 && q.minutes > free) out.push({ code: "tooLong", minutes: q.minutes - free });
-  const purse = purseCp(state, payerOf(e, findActivity(state, e.act)), reserveCp);
-  if (q.costCp > 0 && !(q.costCp <= purse)) out.push({ code: "tooDear", cp: q.costCp - (Number(purse) || 0) });
+  const from = payerOf(e, findActivity(state, e.act)), purse = purseCp(state, from, reserveCp);
+  if (q.costCp > 0 && from === "reserve" && typeof purse !== "number") out.push({ code: "noReserve" });
+  else if (q.costCp > 0 && !(q.costCp <= purse)) out.push({ code: "tooDear", cp: q.costCp - (Number(purse) || 0) });
   return out;
 }
 
@@ -219,6 +245,7 @@ export function confirm(state, id, reserveCp) {
 export function refund(state, id) {
   const next = clone(state), e = entryOf(next, id);
   if (e.status !== "confirmed") throw fail("notConfirmed");
+  if (e.got) throw fail("collected");
   const { cp, from } = e.paid;
   const purse = from !== "reserve" && findPerson(next, "character", from);
   if (purse === null) throw fail("noPerson"); // nobody left to give the coins back to
@@ -236,5 +263,5 @@ export function overview(state, reserveCp) {
   const askedCp = rows.filter((r) => r.entry.status === "planned" && r.entry.payer === "reserve").reduce((s, r) => s + r.costCp, 0);
   const paidCp = rows.filter((r) => r.entry.paid?.from === "reserve").reduce((s, r) => s + r.entry.paid.cp, 0);
   const people = (list) => list.map((p) => ({ ...p, budget: budget(state, p.id), rows: rows.filter((r) => r.entry.who === p.id) }));
-  return { rows, characters: people(state.characters), npcs: people(state.npcs), reserve: { nowCp: reserveCp, askedCp, afterCp: reserveCp - askedCp, paidCp, short: askedCp > reserveCp } };
+  return { rows, characters: people(state.characters), npcs: people(state.npcs), reserve: { nowCp: reserveCp ?? null, askedCp, afterCp: typeof reserveCp === "number" ? reserveCp - askedCp : null, paidCp, short: typeof reserveCp === "number" && askedCp > reserveCp } };
 }

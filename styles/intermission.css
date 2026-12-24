@@ -30,7 +30,7 @@
 .frinter-gm { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .frinter-gm { margin-bottom: 1rem; }
 .frinter-empty { color: var(--fi-soft); margin: .4rem 0; }
-.frinter-add { margin-top: .4rem; }
+.frinter .frinter-add { margin: .5rem 0 0; }
 .frinter-gold { border-top: 2px solid var(--fi-line); padding-top: .6rem; }
 .frinter-gold dl { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; margin: .6rem 0; }
 .frinter-gold dt { color: var(--fi-soft); font-size: .85rem; }
@@ -50,6 +50,14 @@
 .frinter button.frinter-name::before, .frinter button.frinter-fold::before { content: "▸"; display: inline-block; width: 1em; color: var(--fi-accent); }
 .frinter button[aria-expanded="true"]::before { content: "▾"; }
 .frinter button.frinter-fold { width: 100%; font-size: 1.05rem; }
+.frinter-wait::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: .4em; border: 2px solid var(--fi-line); border-top-color: var(--fi-accent); border-radius: 50%; vertical-align: -.1em; animation: frinter-turn .8s linear infinite; }
+.frinter-wait { color: var(--fi-soft); }
+@keyframes frinter-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .frinter-wait::before { animation-duration: 4s; } }
+.frinter-stopped p { margin: 0 0 .4rem; }
+.frinter .frinter-gm button { min-width: 11rem; }
+.frinter .frinter-chip button { min-width: 0; }
+.frinter-form fieldset { border: 1px solid var(--fi-line); border-radius: 6px; margin: 0; }
 .frinter-chip { border: 1px solid var(--fi-line); border-radius: 6px; padding: .1rem .1rem .1rem .6rem; background: var(--fi-card); }
 .frinter .frinter-chip button { border: 0; }
 .frinter-dialog { box-sizing: border-box; border: 1px solid var(--fi-line); border-radius: 10px; background: var(--fi-card); width: min(26rem, 94vw); max-height: 92vh; overflow: auto; padding: 1rem 1.2rem; }

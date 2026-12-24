@@ -26,7 +26,8 @@ export const SPELLCASTING_GP = [0, 3, 7, 18, 40, 80, 160, 360, 720, 1800]; // Sp
 export const SCROLL_GP = [0, 4, 12, 30, 70, 150, 300, 600, 1300, 3000, 8000]; // Magic Scroll, by spell rank; its item level is 2 × rank − 1
 export const LEARN_SPELL_DC = [15, 15, 18, 20, 23, 26, 28, 31, 34, 36, 41]; // Table 4-3, by rank
 export const DC_BY_LEVEL = [14, 15, 16, 18, 19, 20, 22, 23, 24, 26, 27, 28, 30, 31, 32, 34, 35, 36, 38, 39, 40]; // GM Core 52, Rules 2629
-const UNCOMMON_DC = 2; // adjustment for an uncommon item (the GM edits the DC for a rarer one)
+const RARITY_DC = { common: 0, uncommon: 2, rare: 5, unique: 10 }; // pf2e 8.7.2 rarityToDCAdjustment; the GM edits any DC
+const UNCOMMON_DC = RARITY_DC.uncommon;
 const TRAINED_DC = 15; // Simple DCs, Rules 2628
 export const HEALING_POTIONS = [{ id: "minor", level: 1, gp: 4 }, { id: "lesser", level: 3, gp: 12 }, { id: "moderate", level: 6, gp: 50 }, { id: "greater", level: 12, gp: 400 }, { id: "major", level: 18, gp: 5000 }];
 
@@ -67,11 +68,13 @@ export function craftQuote({ priceCp = 0, itemLevel = 0, qty = 1, formula = fals
  * Craft scrolls, the way the table plays it (the GM, 2026-12-24): half the Price of the batch, 2 days for up to four
  * (1 with the formula), and a Crafting check at the scroll's own level, not the spell's rank.
  */
-export function scrollQuote({ rank = 1, qty = 4, formula = false }, who = {}) {
+export function scrollQuote({ rank = 1, qty = 4, formula = false, spell = "", base = 1, castings = false }, who = {}) {
   const level = 2 * rank - 1, problems = [];
   if ((who.skills?.crafting ?? 0) < craftRankNeeded(level)) problems.push("craftRank");
   if (level > (who.level ?? 0)) problems.push("itemLevel");
   if (!who.feats?.includes("magical-crafting")) problems.push("magicalCrafting");
+  if (spell && base > rank) problems.push("spellRank"); // Rules 3197: a scroll holds the spell at the scroll's rank
+  if (spell && !castings) problems.push("needsCastings"); // Rules 3201: one casting per scroll, declared by the player
   return { minutes: Math.ceil(qty / 4) * (formula ? 1 : 2) * DAY, costCp: (SCROLL_GP[rank] * GP * qty) / 2, problems };
 }
 
@@ -85,8 +88,9 @@ export const CATALOGUE = [
     fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("itemLevel", "int", { min: 0, max: 20, def: 1 }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("extraDays", "int", { min: 0, max: 365, def: 0 }), f("formula", "bool"), f("consumable", "bool"), f("magical", "bool"), f("alchemical", "bool"), f("uncommon", "bool")],
     check: (p) => ({ skill: "crafting", dc: DC_BY_LEVEL[p.itemLevel] + (p.uncommon ? UNCOMMON_DC : 0) }), quote: (p, c) => craftQuote(p, c.who) },
   { id: "craft-scroll", kind: "character", skill: "crafting", rule: rule("/Equipment.aspx?ID=2962", "GM Core 262"),
-    fields: [f("item", "text"), RANK, f("qty", "int", { min: 1, max: 99, def: 4 }), f("formula", "bool")],
-    check: (p) => ({ skill: "crafting", dc: DC_BY_LEVEL[2 * p.rank - 1] }), quote: (p, c) => scrollQuote(p, c.who) },
+    // the hidden fields come from the sheet's « Craft scrolls » button: the spell, its own rank and rarity, its castings
+    fields: [f("item", "text"), RANK, f("qty", "int", { min: 1, max: 99, def: 4 }), f("formula", "bool"), f("spell", "text", { hidden: true }), f("base", "int", { min: 1, max: 10, def: 1, hidden: true }), f("rarity", "choice", { choices: ["common", "uncommon", "rare", "unique"], def: "common", hidden: true }), f("castings", "bool", { hidden: true })],
+    check: (p) => ({ skill: "crafting", dc: DC_BY_LEVEL[2 * p.rank - 1] + RARITY_DC[p.rarity] }), quote: (p, c) => scrollQuote(p, c.who) },
   { id: "earn-income", kind: "character", rule: rule("/Actions.aspx?ID=2364", "Player Core 228"),
     fields: [days(), f("taskLevel", "int", { min: 0, max: 20, def: 1 }), f("skill", "skill")],
     check: (p) => ({ skill: p.skill, dc: DC_BY_LEVEL[p.taskLevel] }),

@@ -1,4 +1,5 @@
-// The words shared by the screen and the API.
+// The words shared by the screen, the API and the chat.
+import { DAY } from "./rules.js";
 export const activityName = (def, t) => (!def ? t("Why.noActivity") : def.gm ? def.name : t(`Act.${def.id}`));
 
 /** « Fireball × 4 »: what the entry is about. */
@@ -9,4 +10,15 @@ export function skillName(slug, t, who) {
   if (!slug) return "";
   const own = who?.skillNames?.[slug], known = t(`Skill.${slug}`);
   return own ?? (known === `Skill.${slug}` ? slug[0].toUpperCase() + slug.slice(1) : known);
+}
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function timeText(minutes, t, lang) {
+  if (!minutes) return t("Time.None");
+  if (minutes >= DAY) {
+    const n = Math.round((minutes / DAY) * 10) / 10;
+    return n === 1 ? t("Time.Day") : t("Time.Days", { n: n.toLocaleString(lang) });
+  }
+  return minutes >= 60 ? t("Time.Hours", { n: Math.round(minutes / 6) / 10 }) : t("Time.Minutes", { n: minutes });
 }
