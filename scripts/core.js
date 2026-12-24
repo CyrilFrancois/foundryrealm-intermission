@@ -4,7 +4,7 @@
 // State: { schema, title, days, characters: [{ id, name, level, skills: { slug: rank 0–4 }, feats: [slug], coinsCp }],
 //   npcs: [{ id, name, building, buildingId, services: [activity id] }], custom: [activity made by the GM], entries }
 // Entry: { id, act, who (character or NPC id), for (character id who asked, optional), params, payer: "reserve"|"character",
-//   note, override: { days, costCp } (GM only), status: "planned"|"confirmed", paid: { cp, from, minutes } }
+//   note, override: { days, costCp } (GM only), dc (the GM's, null = the rule's), roll: { die, total } or null, status: "planned"|"confirmed", paid: { cp, from, minutes } }
 import { CATALOGUE, cleanParams, DAY } from "./rules.js";
 export { DAY };
 export const SCHEMA = 1;
@@ -13,7 +13,9 @@ export const MAX_DAYS = 3650;
 const fail = (code, data = {}) => Object.assign(new Error(code), { code, data });
 const clone = (x) => structuredClone(x);
 const wholeDays = (v) => { const n = typeof v === "number" ? v : NaN; return Number.isInteger(n) && n >= 0 && n <= MAX_DAYS ? n : null; };
-const validCp = (v) => Number.isSafeInteger(v) && v >= 0;
+const validDc = (v) => Number.isInteger(v) && v >= 1 && v <= 99;
+const MAX_CP = 1e11; // a billion gp: past it a price is a typing error, and sums stay exact
+const validCp = (v) => Number.isInteger(v) && v >= 0 && v <= MAX_CP;
 
 export function createIntermission({ days, title = "", characters = [], npcs = [], custom = [] } = {}) {
   const n = wholeDays(days);
@@ -33,19 +35,20 @@ export const findActivity = (state, id) => activities(state).find((a) => a.id ==
 const findPerson = (state, kind, id) => (kind === "npc" ? state.npcs : state.characters).find((p) => p.id === id) ?? null;
 
 function customDef(c) {
-  return { ...c, gm: true, fields: [], quote: () => ({ minutes: c.days * DAY, costCp: c.costCp, problems: [] }) };
+  return { ...c, gm: true, fields: [], check: c.check ? () => c.check : undefined, quote: () => ({ minutes: c.days * DAY, costCp: c.costCp, problems: [] }) };
 }
 
 /** The GM adds an activity: a name, a short description, a gold cost, a day cost, optionally one NPC (and building). */
-export function addCustom(state, { id, name, description = "", costCp = 0, days = 0, npc = null, building = "" }) {
+export function addCustom(state, { id, name, description = "", costCp = 0, days = 0, npc = null, building = "", check = null }) {
   const label = String(name ?? "").trim();
   if (!label) throw fail("noName");
   if (!validCp(costCp)) throw fail("badPrice");
   if (wholeDays(days) === null) throw fail("badDays");
   if (npc && !findPerson(state, "npc", npc)) throw fail("noPerson");
+  if (check && (!check.skill || !validDc(check.dc))) throw fail("badDc");
   if (!id || findActivity(state, id)) throw fail("badId");
   const next = clone(state);
-  next.custom.push({ id, kind: npc ? "npc" : "character", name: label.slice(0, 80), description: String(description).trim().slice(0, 400), costCp, days, npc, building: String(building).slice(0, 80) });
+  next.custom.push({ id, kind: npc ? "npc" : "character", name: label.slice(0, 80), description: String(description).trim().slice(0, 400), costCp, days, npc, building: String(building).slice(0, 80), check: check ? { skill: String(check.skill), dc: check.dc } : null });
   return next;
 }
 export function removeCustom(state, id) {
@@ -66,8 +69,15 @@ export function addEntry(state, { id, act, who, for: asker = null, params = {}, 
   if (!["reserve", "character"].includes(payer)) throw fail("badPayer");
   if (payer === "character" && def.kind === "npc" && !asker) throw fail("noPayer");
   if (!id || state.entries.some((e) => e.id === id)) throw fail("badId");
+  const given = params ?? {};
+  for (const x of def.fields ?? []) {
+    const v = given[x.key];
+    if (v === undefined || v === null || v === "") continue;
+    if (x.type === "price" && !validCp(Math.round(Number(v)))) throw fail("badPrice");
+    if (x.only && !x.only.includes(v)) throw fail("badSkill");
+  }
   const next = clone(state);
-  next.entries.push({ id, act, who, for: asker, params: cleanParams(def, params), payer, note: String(note).slice(0, 400), override: null, status: "planned", paid: null });
+  next.entries.push({ id, act, who, for: asker, params: cleanParams(def, given), payer, note: String(note).slice(0, 400), override: null, dc: null, roll: null, status: "planned", paid: null });
   return next;
 }
 const entryOf = (state, id) => state.entries.find((e) => e.id === id) ?? (() => { throw fail("noEntry"); })();
@@ -89,29 +99,85 @@ export function overrideEntry(state, id, override) {
   return next;
 }
 
+/* Checks: an activity that rolls has a skill and a DC the GM may change; the outcome is always worked out from the dice
+ * and the DC now, so a DC corrected after the roll corrects the outcome. */
+const DEGREES = ["criticalFailure", "failure", "success", "criticalSuccess"];
+/** Degree of success (Player Core 401): beat or miss by 10 is critical; a natural 20 or 1 moves it one step. */
+export function degree(die, total, dc) {
+  const step = total >= dc + 10 ? 3 : total >= dc ? 2 : total <= dc - 10 ? 0 : 1;
+  return DEGREES[Math.min(3, Math.max(0, step + (die === 20 ? 1 : die === 1 ? -1 : 0)))];
+}
+/** { skill, dc, ruleDc, secret, roll, outcome } of an entry, or null when its activity needs no check. */
+export function checkOf(state, entry) {
+  const def = findActivity(state, entry.act), c = def?.check?.(cleanParams(def, entry.params));
+  if (!c) return null;
+  const dc = entry.dc ?? c.dc, roll = entry.roll ?? null;
+  return { skill: c.skill, dc, ruleDc: c.dc, secret: !!c.secret, roll, outcome: roll && dc !== null ? degree(roll.die, roll.total, dc) : null };
+}
+/** GM only: another DC for this entry; null gives the rule's back. */
+export function setDc(state, id, dc) {
+  if (dc !== null && !validDc(dc)) throw fail("badDc");
+  if (!checkOf(state, entryOf(state, id))) throw fail("noCheck");
+  const next = clone(state);
+  entryOf(next, id).dc = dc;
+  return next;
+}
+/** Why this check cannot be rolled now, or null. */
+export function rollRefusal(state, id) {
+  const e = entryOf(state, id), c = checkOf(state, e);
+  return !c ? "noCheck" : c.roll ? "alreadyRolled" : c.dc === null ? "noDc" : !c.skill || quote(state, e).problems.includes("skillUntrained") ? "skillUntrained" : null;
+}
+export function recordRoll(state, id, { die, total } = {}) {
+  const why = rollRefusal(state, id);
+  if (why) throw fail(why);
+  if (!Number.isInteger(die) || die < 1 || die > 20 || !Number.isInteger(total)) throw fail("badRoll");
+  const next = clone(state);
+  entryOf(next, id).roll = { die, total };
+  return next;
+}
+/** GM only: the check may be rolled again. */
+export function clearRoll(state, id) {
+  const next = clone(state);
+  entryOf(next, id).roll = null;
+  return next;
+}
+
+/**
+ * May this user do this? user: { isGM, characters: [ids they play] }. The one rule for the screen, the API and the
+ * stores: players plan and roll for their own characters; anything else is the GM's.
+ */
+export function allowed(state, user, action, arg) {
+  if (user.isGM) return true;
+  const mine = (e) => !!e && !!user.characters?.includes(findActivity(state, e.act)?.kind === "npc" ? e.for : e.who);
+  if (action === "addEntry") return mine(arg);
+  const e = state.entries.find((x) => x.id === arg);
+  if (action === "recordRoll") return mine(e);
+  return action === "removeEntry" && mine(e) && e.status === "planned" && !e.roll;
+}
+
 /** What an entry costs now: { minutes, costCp, gainCp, problems }. A confirmed entry keeps what was paid. */
 export function quote(state, entry) {
   const def = findActivity(state, entry.act);
   if (!def) return { minutes: 0, costCp: 0, gainCp: 0, problems: ["noActivity"] };
   const who = findPerson(state, def.kind, entry.who);
-  const q = def.quote(cleanParams(def, entry.params), { who });
+  const q = def.quote(cleanParams(def, entry.params), { who, outcome: checkOf(state, entry)?.outcome });
   const o = entry.override;
   if (entry.paid) return { minutes: entry.paid.minutes, costCp: entry.paid.cp, gainCp: q.gainCp ?? 0, problems: [] };
   const problems = q.problems.filter((p) => !(p === "noPrice" && o?.costCp != null));
   return { minutes: o?.days != null ? o.days * DAY : q.minutes, costCp: o?.costCp ?? q.costCp, gainCp: q.gainCp ?? 0, problems: who ? problems : [...problems, "noPerson"] };
 }
 
-/** Days of one person: { total, used, confirmed, left } in minutes of work (480 = one day). */
+/** Days of one person in minutes of work (480 = one day): { total, used, left, firm }; firm = paid or free of charge. */
 export function budget(state, who) {
   const total = state.days * DAY;
-  let used = 0, confirmed = 0;
+  let used = 0, firm = 0;
   for (const e of state.entries) {
     if (e.who !== who) continue;
-    const m = quote(state, e).minutes;
-    used += m;
-    if (e.status === "confirmed") confirmed += m;
+    const q = quote(state, e);
+    used += q.minutes;
+    if (e.status === "confirmed" || !q.costCp) firm += q.minutes;
   }
-  return { total, used, confirmed, left: total - used };
+  return { total, used, firm, left: total - used };
 }
 
 const payerOf = (entry, def) => (entry.payer === "reserve" ? "reserve" : def?.kind === "npc" ? entry.for : entry.who);
@@ -123,7 +189,8 @@ export function refusals(state, id, reserveCp) {
   if (e.status === "confirmed") return [{ code: "alreadyConfirmed" }];
   const q = quote(state, e);
   const out = q.problems.map((code) => ({ code }));
-  const free = state.days * DAY - budget(state, e.who).confirmed;
+  // free activities are never confirmed, but their days are taken (this entry's own days are not counted against it)
+  const free = state.days * DAY - budget(state, e.who).firm + (q.costCp ? 0 : q.minutes);
   if (q.minutes > 0 && q.minutes > free) out.push({ code: "tooLong", minutes: q.minutes - free });
   const purse = purseCp(state, payerOf(e, findActivity(state, e.act)), reserveCp);
   if (q.costCp > 0 && !(q.costCp <= purse)) out.push({ code: "tooDear", cp: q.costCp - (Number(purse) || 0) });
@@ -164,7 +231,7 @@ export function refund(state, id) {
 export function overview(state, reserveCp) {
   const rows = state.entries.map((e) => {
     const q = quote(state, e), why = refusals(state, e.id, reserveCp);
-    return { entry: e, def: findActivity(state, e.act), ...q, why, tooDear: why.some((w) => w.code === "tooDear"), tooLong: why.some((w) => w.code === "tooLong") };
+    return { entry: e, def: findActivity(state, e.act), check: checkOf(state, e), ...q, why, tooDear: why.some((w) => w.code === "tooDear"), tooLong: why.some((w) => w.code === "tooLong") };
   });
   const askedCp = rows.filter((r) => r.entry.status === "planned" && r.entry.payer === "reserve").reduce((s, r) => s + r.costCp, 0);
   const paidCp = rows.filter((r) => r.entry.paid?.from === "reserve").reduce((s, r) => s + r.entry.paid.cp, 0);

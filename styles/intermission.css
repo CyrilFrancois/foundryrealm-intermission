@@ -3,35 +3,53 @@
 .frinter h3, .frinter-form h3 { font-size: 1rem; margin: 0; border: 0; }
 .frinter small { color: var(--fi-soft); font-weight: normal; }
 .frinter .is-short, .frinter-dialog .is-short { color: var(--fi-short); font-weight: 700; }
-.frinter-top { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; align-items: center; background: var(--fi-card); border: 1px solid var(--fi-line); border-radius: 8px; padding: .8rem 1rem; }
-.frinter-title label { display: flex; align-items: center; gap: .5rem; }
-.frinter-title input { width: 5rem; }
-.frinter-top dl { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0; }
-.frinter-top dt { color: var(--fi-soft); font-size: .85rem; }
-.frinter-top dd { margin: 0; font-size: 1.25rem; font-weight: 600; }
-.frinter-message { min-height: 1.4em; margin: .4rem 0; color: var(--fi-short); }
-.frinter-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.2rem; }
+.frinter { max-width: 46rem; margin: 0 auto; }
+.frinter-top { display: flex; flex-wrap: wrap; gap: .4rem 2rem; justify-content: space-between; align-items: center; }
+.frinter-top h2 { margin: 0; font-size: 1.4rem; }
+.frinter-top label { display: flex; align-items: center; gap: .5rem; }
+.frinter-top input { width: 5rem; }
+.frinter-message { margin: .4rem 0; color: var(--fi-short); }
 .frinter-person { background: var(--fi-card); border: 1px solid var(--fi-line); border-radius: 8px; padding: .8rem 1rem; margin-bottom: .8rem; }
-.frinter-person > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; }
-.frinter-bar { height: 5px; background: var(--fi-line); border-radius: 3px; margin: .4rem 0; overflow: hidden; }
-.frinter-bar i { display: block; height: 100%; background: var(--fi-accent); }
-.frinter-bar i.is-short { background: var(--fi-short); }
+.frinter-person > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem 1rem; margin-bottom: .3rem; }
 .frinter ul { list-style: none; margin: 0; padding: 0; }
-.frinter-row { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; padding: .6rem 0; border-top: 1px solid var(--fi-line); margin: 0; }
-.frinter-what small { display: block; }
-.frinter-cost { text-align: right; display: flex; flex-direction: column; }
-.frinter-price { font-weight: 600; }
-.frinter-why { grid-column: 1 / -1; margin: 0; color: var(--fi-short); font-size: .9rem; }
-.frinter-row .frinter-actions { grid-column: 1 / -1; }
-.frinter-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.frinter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; align-items: center; padding: .4rem 0; border-top: 1px solid var(--fi-line); margin: 0; }
+.frinter-row > p, .frinter-row > .frinter-check-row, .frinter-detail { grid-column: 1 / -1; }
+.frinter-days { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.frinter-check-row { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; }
+.frinter-dc { display: inline-flex; align-items: center; gap: .35rem; }
+.frinter-dc input { width: 3.6rem; }
+.frinter-result { font-weight: 600; }
+.frinter-result.is-success, .frinter-result.is-criticalSuccess, .frinter-done { color: var(--fi-ok); font-weight: 600; }
+.frinter-result.is-failure, .frinter-result.is-criticalFailure { color: var(--fi-short); }
+.frinter-why { margin: 0; color: var(--fi-short); font-size: .9rem; }
+.frinter-detail { background: #f6f0e4; border-radius: 6px; padding: .5rem .7rem; margin-top: .3rem; }
+.frinter-detail p { margin: 0 0 .4rem; }
+/* buttons side by side share one size */
+.frinter-actions { display: grid; grid-template-columns: repeat(auto-fit, min(100%, 13.5rem)); gap: .5rem; }
+.frinter-form .frinter-actions { grid-template-columns: 1fr 1fr; }
+.frinter-gm { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.frinter-gm { margin-bottom: 1rem; }
+.frinter-empty { color: var(--fi-soft); margin: .4rem 0; }
+.frinter-add { margin-top: .4rem; }
+.frinter-gold { border-top: 2px solid var(--fi-line); padding-top: .6rem; }
+.frinter-gold dl { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; margin: .6rem 0; }
+.frinter-gold dt { color: var(--fi-soft); font-size: .85rem; }
+.frinter-gold dd { margin: 0; font-size: 1.2rem; font-weight: 600; }
+.frinter-gold > ul { background: var(--fi-card); border: 1px solid var(--fi-line); border-radius: 8px; padding: .3rem 1rem; margin-bottom: 1rem; }
+.frinter-pay { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .1rem 1rem; align-items: center; padding: .4rem 0; margin: 0; }
+.frinter-pay + .frinter-pay { border-top: 1px solid var(--fi-line); }
+.frinter-pay small { display: block; }
+.frinter-pay .frinter-why { grid-column: 1 / -1; order: 1; }
+.frinter-price { font-weight: 600; white-space: nowrap; }
 .frinter button, .frinter-form button { width: auto; min-height: 32px; padding: .25rem .7rem; border: 1px solid var(--fi-accent); border-radius: 6px; background: transparent; color: var(--fi-accent); font: inherit; cursor: pointer; }
 .frinter button[data-action="confirm"]:not(:disabled), .frinter-form button[type="submit"] { background: var(--fi-accent); color: #fff; }
 .frinter button:disabled { border-color: var(--fi-line); color: var(--fi-soft); cursor: not-allowed; }
 .frinter button:focus-visible, .frinter-form :focus-visible, .frinter input:focus-visible { outline: 3px solid #c9a227; outline-offset: 1px; }
-.frinter-done { color: var(--fi-ok); font-weight: 600; }
-.frinter-empty { color: var(--fi-soft); margin: .4rem 0; }
-.frinter-add { margin-top: .4rem; }
-.frinter footer { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+/* an activity's name and the fold are text you can press, not framed buttons */
+.frinter button.frinter-name, .frinter button.frinter-fold { border: 0; color: inherit; text-align: left; padding: .2rem 0; height: auto; white-space: normal; }
+.frinter button.frinter-name::before, .frinter button.frinter-fold::before { content: "▸"; display: inline-block; width: 1em; color: var(--fi-accent); }
+.frinter button[aria-expanded="true"]::before { content: "▾"; }
+.frinter button.frinter-fold { width: 100%; font-size: 1.05rem; }
 .frinter-chip { border: 1px solid var(--fi-line); border-radius: 6px; padding: .1rem .1rem .1rem .6rem; background: var(--fi-card); }
 .frinter .frinter-chip button { border: 0; }
 .frinter-dialog { box-sizing: border-box; border: 1px solid var(--fi-line); border-radius: 10px; background: var(--fi-card); width: min(26rem, 94vw); max-height: 92vh; overflow: auto; padding: 1rem 1.2rem; }
@@ -39,7 +57,7 @@
 .frinter-form { display: grid; gap: .6rem; }
 .frinter-form label { display: grid; gap: .15rem; }
 .frinter-form label.frinter-check { display: flex; align-items: center; gap: .5rem; }
-.frinter-form input:not([type="checkbox"]), .frinter-form select, .frinter-form textarea, .frinter-title input { font: inherit; color: inherit; padding: .35rem .5rem; border: 1px solid #a89b87; border-radius: 5px; background: #fff; min-height: 34px; box-sizing: border-box; }
+.frinter-form input:not([type="checkbox"]), .frinter-form select, .frinter-form textarea, .frinter input { font: inherit; color: inherit; padding: .35rem .5rem; border: 1px solid #a89b87; border-radius: 5px; background: #fff; min-height: 34px; box-sizing: border-box; }
 .frinter-form p { margin: 0; }
 .frinter-source { color: var(--fi-soft); font-size: .9rem; }
 .frinter-preview { font-size: 1.1rem; }
