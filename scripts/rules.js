@@ -76,7 +76,7 @@ export const CATALOGUE = [
   { id: "retrain-class", kind: "character", place: "teacher", rule: rule("/Rules.aspx?ID=2450", "Player Core 441"), fields: [f("item", "text"), f("major", "bool")], quote: (p) => ({ minutes: p.major ? MONTH_DAYS * DAY : WEEK, costCp: 0, problems: [] }) },
   { id: "transfer-rune", kind: "character", skill: "crafting", place: "workshop", rule: rule("/Rules.aspx?ID=3166", "GM Core 225"),
     fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("runestone", "bool")],
-    quote: (p, c) => ({ minutes: DAY, costCp: p.runestone ? 0 : Math.ceil(p.priceCp / 10), problems: [...(p.priceCp ? [] : ["noPrice"]), ...(c.who?.feats?.includes("magical-crafting") ? [] : ["magicalCrafting"])] }) },
+    quote: (p, c) => ({ minutes: DAY, costCp: p.runestone ? 0 : Math.ceil(p.priceCp / 10), problems: [...(p.priceCp || p.runestone ? [] : ["noPrice"]), ...(c.who?.feats?.includes("magical-crafting") ? [] : ["magicalCrafting"])] }) },
   { id: "treat-disease", kind: "character", skill: "medicine", rule: rule("/Actions.aspx?ID=2397", "Player Core 242"), fields: [days()], quote: (p, c) => ({ minutes: p.days * DAY, costCp: 0, problems: c.who?.skills?.medicine ? [] : ["skillUntrained"] }) },
   { id: "forgery", kind: "character", skill: "society", rule: rule("/Actions.aspx?ID=2402", "Player Core 244"), fields: [f("item", "text"), f("days", "int", { min: 1, max: 7, def: 1 })], quote: (p, c) => ({ minutes: p.days * DAY, costCp: 0, problems: c.who?.skills?.society ? [] : ["skillUntrained"] }) },
   { id: "subsist", kind: "character", rule: rule("/Actions.aspx?ID=2368", "Player Core 232"), fields: [days()], quote: (p) => ({ minutes: p.days * DAY, costCp: 0, problems: [] }) },

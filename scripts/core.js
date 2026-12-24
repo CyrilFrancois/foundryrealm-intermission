@@ -12,7 +12,7 @@ export const MAX_DAYS = 3650;
 
 const fail = (code, data = {}) => Object.assign(new Error(code), { code, data });
 const clone = (x) => structuredClone(x);
-const wholeDays = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= MAX_DAYS ? n : null; };
+const wholeDays = (v) => { const n = typeof v === "number" ? v : NaN; return Number.isInteger(n) && n >= 0 && n <= MAX_DAYS ? n : null; };
 const validCp = (v) => Number.isSafeInteger(v) && v >= 0;
 
 export function createIntermission({ days, title = "", characters = [], npcs = [], custom = [] } = {}) {
@@ -124,7 +124,7 @@ export function refusals(state, id, reserveCp) {
   const q = quote(state, e);
   const out = q.problems.map((code) => ({ code }));
   const free = state.days * DAY - budget(state, e.who).confirmed;
-  if (q.minutes > free) out.push({ code: "tooLong", minutes: q.minutes - free });
+  if (q.minutes > 0 && q.minutes > free) out.push({ code: "tooLong", minutes: q.minutes - free });
   const purse = purseCp(state, payerOf(e, findActivity(state, e.act)), reserveCp);
   if (q.costCp > 0 && !(q.costCp <= purse)) out.push({ code: "tooDear", cp: q.costCp - (Number(purse) || 0) });
   return out;
@@ -141,7 +141,10 @@ export function confirm(state, id, reserveCp) {
   const from = payerOf(e, findActivity(state, e.act));
   e.status = "confirmed";
   e.paid = { cp: q.costCp, from, minutes: q.minutes };
-  if (from !== "reserve") findPerson(next, "character", from).coinsCp -= q.costCp;
+  if (from !== "reserve") {
+    const purse = findPerson(next, "character", from);
+    purse.coinsCp = (purse.coinsCp ?? 0) - q.costCp;
+  }
   return { state: next, pay: { cp: q.costCp, from } };
 }
 
@@ -150,8 +153,9 @@ export function refund(state, id) {
   const next = clone(state), e = entryOf(next, id);
   if (e.status !== "confirmed") throw fail("notConfirmed");
   const { cp, from } = e.paid;
-  e.status = "planned"; e.paid = null;
   const purse = from !== "reserve" && findPerson(next, "character", from);
+  if (purse === null) throw fail("noPerson"); // nobody left to give the coins back to
+  e.status = "planned"; e.paid = null;
   if (purse) purse.coinsCp += cp;
   return { state: next, pay: { cp, from } };
 }

@@ -66,9 +66,9 @@ function personHtml(p, kind, ctx) {
 
 /** The whole screen as HTML. */
 export function renderScreen(store, t, lang = "en") {
-  const state = store.state(), view = overview(state, store.reserveCp()), r = view.reserve;
+  const state = store.state(), view = overview(state, store.reserveCp()), r = view.reserve, dayCount = Number(state.days) || 0;
   const ctx = { t, lang, store, state, view };
-  const days = store.isGM ? `<input type="number" min="0" max="3650" step="1" value="${state.days}" data-change="setDays" aria-label="${esc(t("Days"))}">` : `<strong>${state.days}</strong>`;
+  const days = store.isGM ? `<input type="number" min="0" max="3650" step="1" value="${dayCount}" data-change="setDays" aria-label="${esc(t("Days"))}">` : `<strong>${dayCount}</strong>`;
   const fact = (label, cp, short) => `<div><dt>${esc(label)}</dt><dd${short ? ' class="is-short"' : ""}>${esc(formatCp(cp, lang))}</dd></div>`;
   return `<div class="frinter">
   <header class="frinter-top"><div class="frinter-title"><h2>${esc(state.title || t("Title"))}</h2><label>${esc(t("Days"))} ${days}</label></div>
@@ -120,11 +120,19 @@ export function customForm(store, t) {
 }
 
 export function editForm(store, id, t, lang) {
-  const state = store.state(), e = state.entries.find((x) => x.id === id), q = quote(state, e);
+  const state = store.state(), e = state.entries.find((x) => x.id === id), q = quote(state, e), o = e.override ?? {};
   return `<form class="frinter-form" data-form="edit" data-id="${esc(id)}"><h3>${esc(t("Edit"))}</h3>
-  <label>${esc(t("Gold"))}<input type="text" name="cost" value="${esc(formatCp(q.costCp, lang))}"></label><label>${esc(t("DayCost"))}<input type="number" name="days" min="0" max="3650" step="1" value="${Math.ceil(q.minutes / DAY)}"></label>
+  <label>${esc(t("Gold"))}<input type="text" name="cost" value="${o.costCp == null ? "" : esc(formatCp(o.costCp, lang))}" placeholder="${esc(formatCp(q.costCp, lang))}"></label><label>${esc(t("DayCost"))}<input type="number" name="days" min="0" max="3650" step="1" value="${o.days ?? ""}" placeholder="${esc(timeText(q.minutes, t, lang))}"></label>
   <label class="frinter-check"><input type="checkbox" name="rule"> ${esc(t("RulePrice"))}</label>
   <p class="frinter-error" role="alert"></p><div class="frinter-actions"><button type="submit">${esc(t("Save"))}</button><button type="button" data-action="close">${esc(t("Cancel"))}</button></div></form>`;
+}
+
+/** The edit form's values to an override: an empty box keeps the rule's figure; null = the rule's price and days. */
+export function readEdit(v) {
+  if (v.rule) return null;
+  const costCp = String(v.cost ?? "").trim() ? parsePrice(v.cost) : null, days = v.days === "" ? null : Number(v.days);
+  if (costCp === null && String(v.cost ?? "").trim()) throw Object.assign(new Error("badPrice"), { code: "badPrice" });
+  return costCp === null && days === null ? null : { costCp, days };
 }
 
 /** Form values to an addEntry request. A price that cannot be read throws « badPrice » instead of counting as zero. */
@@ -193,11 +201,9 @@ export function mount(root, store, { t, lang = "en" }) {
     const form = ev.target, v = values(form);
     let result;
     try {
-      const cost = "cost" in v ? parsePrice(v.cost) : 0;
-      if (cost === null && !v.rule) throw Object.assign(new Error("badPrice"), { code: "badPrice" });
       if (form.dataset.form === "add") result = await run("addEntry", { id: newId(), ...readAdd(store, form.dataset.kind, form.dataset.id, v) });
-      else if (form.dataset.form === "custom") result = await run("addCustom", { id: `gm-${newId()}`, name: v.name, description: v.description, costCp: cost, days: v.days === "" ? null : Number(v.days), npc: v.npc || null });
-      else result = await run("overrideEntry", form.dataset.id, v.rule ? null : { costCp: cost, days: v.days === "" ? null : Number(v.days) });
+      else if (form.dataset.form === "custom") result = await run("addCustom", { id: `gm-${newId()}`, name: v.name, description: v.description, costCp: v.cost.trim() ? parsePrice(v.cost) : 0, days: v.days === "" ? null : Number(v.days), npc: v.npc || null });
+      else result = await run("overrideEntry", form.dataset.id, readEdit(v));
     } catch (err) { result = explain(err); }
     if (result === true) dialog.close();
     else if (result) form.querySelector(".frinter-error").textContent = result;

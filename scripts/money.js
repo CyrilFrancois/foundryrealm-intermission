@@ -12,7 +12,8 @@ export function coinsToCp(coins = {}) {
 /** « 1 gp, 5 sp », « 12,5 po », « 40 » (gold) to copper; null when the text is not a price. */
 export function parsePrice(text) {
   if (typeof text === "number") return Number.isFinite(text) && text >= 0 ? Math.round(text * GP) : null;
-  const s = String(text ?? "").trim().toLowerCase();
+  // a separator before exactly three digits groups thousands (« 1,500 gp », « 1 500 po »)
+  const s = String(text ?? "").trim().toLowerCase().replace(/(\d)[\s,](?=\d{3}(?!\d))/g, "$1");
   if (!s) return null;
   if (/^\d+([.,]\d{1,2})?$/.test(s)) return Math.round(Number(s.replace(",", ".")) * GP);
   let total = 0;
