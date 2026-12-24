@@ -34,7 +34,7 @@
 .frinter footer { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .frinter-chip { border: 1px solid var(--fi-line); border-radius: 6px; padding: .1rem .1rem .1rem .6rem; background: var(--fi-card); }
 .frinter .frinter-chip button { border: 0; }
-.frinter-dialog { border: 1px solid var(--fi-line); border-radius: 10px; background: var(--fi-card); width: min(26rem, 94vw); max-height: 92vh; overflow: auto; padding: 1rem 1.2rem; }
+.frinter-dialog { box-sizing: border-box; border: 1px solid var(--fi-line); border-radius: 10px; background: var(--fi-card); width: min(26rem, 94vw); max-height: 92vh; overflow: auto; padding: 1rem 1.2rem; }
 .frinter-dialog::backdrop { background: rgb(30 20 10 / 45%); }
 .frinter-form { display: grid; gap: .6rem; }
 .frinter-form label { display: grid; gap: .15rem; }

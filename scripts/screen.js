@@ -27,6 +27,7 @@ export function timeText(minutes, t, lang) {
 
 const actName = (def, t) => (!def ? t("Why.noActivity") : def.gm ? def.name : t(`Act.${def.id}`));
 const price = (cp, t, lang) => (cp ? formatCp(cp, lang) : t("Free0"));
+const priceOf = (r, t, lang) => (!r.costCp && r.why.some((w) => w.code === "noPrice") ? "?" : price(r.costCp, t, lang));
 const mayPlan = (store, characterId) => store.isGM || !store.userCharacters || store.userCharacters.includes(characterId);
 
 function whyText(w, t, lang) {
@@ -38,13 +39,13 @@ function rowHtml(r, ctx) {
   const mine = mayPlan(store, e.for ?? e.who);
   const what = [e.params.item, e.params.potion && t(`Choice.${e.params.potion}`), e.params.qty > 1 && `× ${e.params.qty}`].filter(Boolean).join(" ");
   const asker = e.for && view.characters.find((c) => c.id === e.for)?.name;
-  const meta = [r.def?.gm ? r.def.description : null, asker && `${t("For")} ${asker}`, `${t("Payer")} ${e.payer === "reserve" ? t("PayReserve") : asker ?? t("PayCharacter")}`,
+  const meta = [r.def?.gm ? r.def.description : null, asker && `${t("For")} ${asker}`, r.costCp ? `${t("Payer")} ${e.payer === "reserve" ? t("PayReserve") : asker ?? t("PayCharacter")}` : null,
     r.gainCp ? t("Gain", { cp: formatCp(r.gainCp, lang) }) : null].filter(Boolean).map(esc).join(" · ");
   const why = confirmed ? [] : r.why;
   const btn = (action, label, extra = "") => `<button type="button" data-action="${action}" data-id="${esc(e.id)}" ${extra}>${esc(label)}</button>`;
   return `<li class="frinter-row${confirmed ? " is-confirmed" : ""}" data-entry="${esc(e.id)}">
   <div class="frinter-what"><strong>${esc(actName(r.def, t))}</strong>${what ? ` <span>${esc(what)}</span>` : ""}<small>${meta}</small></div>
-  <div class="frinter-cost"><span class="frinter-price${r.tooDear && !confirmed ? " is-short" : ""}">${esc(price(r.costCp, t, lang))}</span><span class="frinter-time${r.tooLong && !confirmed ? " is-short" : ""}">${esc(timeText(r.minutes, t, lang))}</span></div>
+  <div class="frinter-cost"><span class="frinter-price${r.tooDear && !confirmed ? " is-short" : ""}">${esc(priceOf(r, t, lang))}</span><span class="frinter-time${r.tooLong && !confirmed ? " is-short" : ""}">${esc(timeText(r.minutes, t, lang))}</span></div>
   ${why.length ? `<p class="frinter-why" id="why-${esc(e.id)}">${why.map((w) => esc(whyText(w, t, lang))).join(" ")}</p>` : ""}
   <div class="frinter-actions">${confirmed ? `<span class="frinter-done">${esc(t("Done"))}</span>${store.isGM ? btn("refund", t("Undo")) : ""}`
     : `${store.isGM ? btn("confirm", r.costCp ? t("Confirm") : t("ConfirmFree"), why.length ? `disabled aria-describedby="why-${esc(e.id)}"` : "") + btn("edit", t("Edit")) : ""}${mine ? btn("removeEntry", t("Remove")) : ""}`}</div>
@@ -171,7 +172,7 @@ export function mount(root, store, { t, lang = "en" }) {
     try {
       const probe = addEntry(store.state(), { id: "\u0000preview", ...readAdd(store, form.dataset.kind, form.dataset.id, values(form)) });
       const row = overview(probe, store.reserveCp()).rows.at(-1);
-      out.innerHTML = `<span class="${row.tooDear ? "is-short" : ""}">${esc(price(row.costCp, t, lang))}</span>, <span class="${row.tooLong ? "is-short" : ""}">${esc(timeText(row.minutes, t, lang))}</span>${row.why.length ? `<br><small>${row.why.map((w) => esc(whyText(w, t, lang))).join(" ")}</small>` : ""}`;
+      out.innerHTML = `<span class="${row.tooDear ? "is-short" : ""}">${esc(priceOf(row, t, lang))}</span>, <span class="${row.tooLong ? "is-short" : ""}">${esc(timeText(row.minutes, t, lang))}</span>${row.why.length ? `<br><small>${row.why.map((w) => esc(whyText(w, t, lang))).join(" ")}</small>` : ""}`;
     } catch (err) { out.textContent = ""; error.textContent = explain(err); }
   }
 
