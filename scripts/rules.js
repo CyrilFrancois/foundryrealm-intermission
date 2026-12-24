@@ -37,7 +37,7 @@ export const craftRankNeeded = (level) => (level >= 17 ? 4 : level >= 9 ? 3 : 1)
  * half paid, or lowered by the Income Earned value of the crafter's own level for each extra day.
  * A batch of up to four of the same consumable takes one set-up (Skills 37).
  */
-export function craftQuote({ priceCp = 0, itemLevel = 0, qty = 1, formula = false, consumable = false, extraDays = 0, magical = false, alchemical = false }, who = {}) {
+export function craftQuote({ priceCp = 0, itemLevel = 0, qty = 1, formula = false, consumable = false, extraDays = 0, magical = false, alchemical = false, uncommon = false }, who = {}) {
   const problems = [];
   const rank = who.skills?.crafting ?? 0;
   const n = int(qty, 1, 99);
@@ -50,6 +50,7 @@ export function craftQuote({ priceCp = 0, itemLevel = 0, qty = 1, formula = fals
   if (itemLevel > (who.level ?? 0)) problems.push("itemLevel");
   if (magical && !who.feats?.includes("magical-crafting")) problems.push("magicalCrafting");
   if (alchemical && !who.feats?.includes("alchemical-crafting")) problems.push("alchemicalCrafting");
+  if (uncommon && !formula) problems.push("needsFormula"); // « common, or you must otherwise have access to it »; a formula gives access (Rules 2214)
   if (!total) problems.push("noPrice");
   return { minutes: (batches * (formula ? 1 : 2) + extra) * DAY, costCp: half + Math.max(0, total - half - lower), problems };
 }
@@ -61,7 +62,7 @@ const RANK = f("rank", "int", { min: 1, max: 10, def: 1 });
 /** kind « character »: spends a character's days. kind « npc »: an NPC does it, on their own days. */
 export const CATALOGUE = [
   { id: "craft", kind: "character", skill: "crafting", place: "workshop", rule: rule("/Actions.aspx?ID=2385", "Player Core 237"),
-    fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("itemLevel", "int", { min: 0, max: 20, def: 1 }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("extraDays", "int", { min: 0, max: 365, def: 0 }), f("formula", "bool"), f("consumable", "bool"), f("magical", "bool"), f("alchemical", "bool")],
+    fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("itemLevel", "int", { min: 0, max: 20, def: 1 }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("extraDays", "int", { min: 0, max: 365, def: 0 }), f("formula", "bool"), f("consumable", "bool"), f("magical", "bool"), f("alchemical", "bool"), f("uncommon", "bool")],
     quote: (p, c) => craftQuote(p, c.who) },
   { id: "earn-income", kind: "character", rule: rule("/Actions.aspx?ID=2364", "Player Core 228"),
     fields: [days(), f("taskLevel", "int", { min: 0, max: 20, def: 1 }), f("skill", "skill")],
