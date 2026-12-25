@@ -71,3 +71,8 @@
 .frinter-preview { font-size: 1.1rem; }
 .frinter-error { color: var(--fi-short); }
 .frinter-error:empty { display: none; }
+/* inside Foundry the screen brings its own paper, so its ink stays readable whatever theme the player uses */
+.application .frinter-body { background: #f3ecdf; padding: 1rem; border-radius: 6px; }
+.application :is(.frinter-body, .frinter-dialog) :is(h2, h3, label, dd:not(.is-short)) { color: var(--fi-ink); }
+.application .frinter-body label.frinter-dc, .application .frinter-body dt { color: var(--fi-soft); }
+.application .frinter-body :is(.frinter-name, .frinter-fold) { justify-content: flex-start; }
