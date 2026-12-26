@@ -148,8 +148,10 @@ async function dialog(actor, store, t, lang) {
   }
 }
 
-/** The button at the top of the sheet's Crafting tab. Only for a character of the party: the others have no intermission. */
+/** The button at the top of the sheet's Crafting tab. When the scroll module is active its own button is there and offers
+ * « Add to the intermission », so this one stays away. Only for a character of the party: the others have no intermission. */
 export function addScrollButton(app, html, { store, t, lang }) {
+  if (game.modules.get("foundryrealm-scrolls")?.active) return;
   const actor = app.actor;
   if (!actor?.isOfType?.("character") || !actor.isOwner || !store.state().characters.some((c) => c.id === actor.id)) return;
   const root = html instanceof HTMLElement ? html : html?.[0] ?? app.element?.[0] ?? app.element, tab = root?.querySelector?.('.tab[data-tab="crafting"]');

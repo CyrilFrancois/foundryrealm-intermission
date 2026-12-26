@@ -65,7 +65,7 @@ export function craftQuote({ priceCp = 0, itemLevel = 0, qty = 1, formula = fals
 }
 
 /**
- * Craft scrolls, the way the table plays it (the GM, 2026-12-24): half the Price of the batch, 2 days for up to four
+ * Craft scrolls, a common house rule: half the Price of the batch, 2 days for up to four
  * (1 with the formula), and a Crafting check at the scroll's own level, not the spell's rank.
  */
 export function scrollQuote({ rank = 1, qty = 4, formula = false, spell = "", base = 1, castings = false }, who = {}) {
