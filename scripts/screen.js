@@ -49,7 +49,8 @@ function checkHtml(r, ctx) {
 function detailHtml(r, ctx) {
   const { t, lang, store, view } = ctx, e = r.entry;
   const asker = e.for && view.characters.find((c) => c.id === e.for)?.name;
-  const facts = [r.def?.gm && r.def.description, asker && `${t("For")} ${asker}`, r.costCp && `${price(r.costCp, t, lang)}, ${t("Payer")} ${e.payer === "reserve" ? t("PayReserve") : asker ?? t("PayCharacter")}`,
+  const { deal, priceCp, per, qty } = e.params, asks = deal === "sell" && priceCp && `${t("ToSell")}: ${formatCp(Math.ceil((priceCp * qty) / per), lang)}`; // the GM settles it
+  const facts = [r.def?.gm && r.def.description, asks, asker && `${t("For")} ${asker}`, r.costCp && `${price(r.costCp, t, lang)}, ${t("Payer")} ${e.payer === "reserve" ? t("PayReserve") : asker ?? t("PayCharacter")}`,
     r.gainCp && t(r.check?.outcome ? "GainNow" : "Gain", { cp: formatCp(r.gainCp, lang) }), e.note].filter(Boolean).map(esc);
   if (r.def?.rule) facts.push(`<a href="${esc(r.def.rule.url)}" target="_blank" rel="noopener">${esc(r.def.rule.book)}</a>`);
   const paid = e.status !== "planned";
@@ -162,6 +163,7 @@ export function addForm(store, kind, id, act, t) {
   <p class="hint">${source}</p></div></div>
   ${def.fields.some((x) => x.key === "uuid") ? DROP(t) : ""}
   ${def.fields.filter((x) => !x.hidden).map((x) => fieldHtml(x, x.type === "price" ? "" : params[x.key], who, t)).join("")}
+  ${def.id === "shopping" ? `<p class="hint">${esc(t("SaleHint"))}</p>` : ""}
   ${kind === "npc" ? group(t("For"), "for", `<select name="for">${askers.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select>`) : ""}
   ${def.id === "earn-income" ? "" : group(t("Payer"), "payer", `<select name="payer"><option value="reserve">${esc(t("PayReserve"))}</option><option value="character">${esc(t("PayCharacter"))}</option></select>`)}
   <p class="frinter-preview" aria-live="polite"></p>${footer(t, "Add", "plus")}`;

@@ -71,6 +71,7 @@
     },
     "Field": {
       "item": "What",
+      "deal": "Buy or sell",
       "priceCp": "Item price",
       "itemLevel": "Item level",
       "qty": "How many",
@@ -93,6 +94,8 @@
     },
     "Choice": {
       "minor": "Minor",
+      "buy": "Buy",
+      "sell": "Sell",
       "lesser": "Lesser",
       "moderate": "Moderate",
       "greater": "Greater",
@@ -147,7 +150,7 @@
       "notPaid": "Pay for it first.",
       "notMade": "The check must succeed first.",
       "noSpell": "These scrolls have no spell: use « Craft scrolls » on the character sheet.",
-      "notAdded": "It could not be put in the inventory: try again.",
+      "notAdded": "It could not be handed over: try again.",
       "spellRank": "The spell's rank is above the scroll's.",
       "needsCastings": "Each scroll needs one casting of the spell.",
       "noAction": "This action does not exist.",
@@ -158,7 +161,12 @@
       "notSaved": "The payment could not be written down: nothing was paid.",
       "noRoller": "Only a character can roll this: ask for it in a character's name.",
       "notTakenBack": "What it gave is no longer in the inventory: nothing was refunded.",
-      "notAnItem": "This is not an item."
+      "notAnItem": "This is not an item.",
+      "noItem": "Say what is bought.",
+      "aSale": "This is a sale: it costs nothing. Give the coins on the character's sheet.",
+      "formulaItem": "Drop the item itself on the form, from a compendium or the Items tab: a formula is written for a real item.",
+      "formulaKnown": "This formula is already in the character's formula book.",
+      "noReader": "Say which character learns the formula."
     },
     "OutOf": "{n}/{total} days",
     "GoldLine": "Reserve {reserve}, requested {asked}",
@@ -201,7 +209,7 @@
     "StoppedBack": "Refund interrupted: check the purse.",
     "MovedBack": "It was given back",
     "NotMovedBack": "It was not",
-    "StoppedTake": "Undo interrupted: check the inventory (or the purse, for gold earned).",
+    "StoppedTake": "Undo interrupted: check the inventory (the purse for gold earned, the formula book for a formula).",
     "MovedTake": "It was taken back",
     "NotMovedTake": "It is still there",
     "Collect": "Put it in the inventory",
@@ -253,13 +261,16 @@
     "Received": "Received",
     "PaidFor": "Paid",
     "GaveNothing": "Nothing gained",
-    "GaveFailed": "It could not be put in the inventory.",
+    "GaveFailed": "It could not be handed over.",
     "TryAgain": "Try again",
     "ToDrop": "Drop an item here to fill this in",
     "Dropped": "Item: {name}",
     "DroppedLot": "Item: {name} (price for {per})",
-    "StoppedGive": "Stopped while putting it in the inventory: look there first.",
+    "StoppedGive": "Stopped while handing it over: look in the inventory first (in the formula book, for a formula).",
     "MovedGive": "It is there",
-    "NotMovedGive": "It is not: give it"
+    "NotMovedGive": "It is not: give it",
+    "ToSell": "to sell",
+    "SaleHint": "What is bought lands in the inventory once the GM confirms it. A sale moves nothing by itself: the GM settles the item and the coins.",
+    "FormulaOf": "Formula: {name}"
   }
 }

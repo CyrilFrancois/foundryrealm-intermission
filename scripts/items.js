@@ -1,5 +1,5 @@
 // What an activity gives, as real pf2e items: the item dropped on its form, a scroll, a potion of the compendium, or, for a
-// name typed by hand, a plain piece of equipment of that name, level and price.
+// name typed by hand, a plain piece of equipment of that name, level and price. A formula goes to the character's formula book.
 import { deliverScroll } from "./scrolls.js";
 import { iconOf } from "./icons.js";
 
@@ -21,11 +21,26 @@ async function source(entry, gain) {
   return { type: "equipment", name: gain.name || game.i18n.localize(`FRINTER.Act.${entry.act}`), img: iconOf(entry.act), system: { level: { value: gain.level ?? 0 }, price: { value: coins(gain.priceCp ?? 0) } } };
 }
 
+/** Is there still a pf2e item of this uuid? */
+export const exists = async (uuid) => physical(await fromUuid(uuid).catch(() => null));
+/** The formula book as saved on the actor: [{ uuid }]. */
+const bookOf = (actor) => actor.toObject().system.crafting?.formulas ?? [];
+const saveBook = (actor, list) => actor.update({ "system.crafting.formulas": list });
+/** Write the item in the formula book. Already there, it is not written twice. */
+async function learn(actor, gain, still) {
+  const doc = await fromUuid(gain.uuid).catch(() => null), known = () => bookOf(actor).some((f) => f.uuid === gain.uuid);
+  if (!physical(doc)) throw fail("notAdded"); // by its uuid only: two clients may show its name in two languages
+  await still();
+  if (!known()) try { await saveBook(actor, [...bookOf(actor), { uuid: gain.uuid }]); } catch (err) { console.error("foundryrealm-intermission | formula", err); }
+  return known() ? { items: [{ uuid: gain.uuid, name: game.i18n.format("FRINTER.FormulaOf", { name: doc.name }), qty: 1, book: actor.uuid }] } : null;
+}
+
 /** Put what an entry gives in an inventory (a character's, or the party's when `to` is null): { items: [{ uuid, name, qty }] }, or null
  * when nothing was added. `still()` is awaited right before adding and throws when another client went on. */
 export async function deliver(entry, gain, to, still) {
   const actor = to === null ? game.actors.party : game.actors.get(to);
   if (!actor) return null;
+  if (gain.kind === "formula") return learn(actor, gain, still);
   const src = { ...(gain.kind === "scroll" ? await deliverScroll(actor, gain) : await source(entry, gain)), _id: null };
   src.system = { ...src.system, quantity: gain.qty };
   // by the name written on the item: pf2e shows another one for a runed weapon (« +1 Striking Longsword ») or an unidentified item
@@ -39,6 +54,12 @@ export async function deliver(entry, gain, to, still) {
 
 /** Take back what was given; false, and nothing taken, when it is no longer all there. */
 export async function takeBack({ items = [] }) {
+  if (items[0]?.book) {
+    const actor = fromUuidSync(items[0].book), list = actor ? bookOf(actor) : [], left = list.filter((f) => f.uuid !== items[0].uuid);
+    if (left.length === list.length) return false;
+    await saveBook(actor, left);
+    return !bookOf(actor).some((f) => f.uuid === items[0].uuid);
+  }
   const found = items.map(({ uuid, qty }) => ({ item: fromUuidSync(uuid), qty }));
   if (!found.length || found.some(({ item, qty }) => !item || item.quantity < qty)) return false;
   for (const { item, qty } of found) await (item.quantity === qty ? item.delete() : item.update({ "system.quantity": item.quantity - qty }));

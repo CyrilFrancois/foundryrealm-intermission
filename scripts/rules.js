@@ -39,6 +39,8 @@ const int = (v, lo, hi, def = lo) => {
 export const incomeCp = (level, rank) => INCOME[int(level, 0, 21)][int(rank, 1, 4)];
 /** What a day earns once the check is known (before it, a success is supposed). */
 const earnedCp = (level, rank, outcome) => (outcome === "criticalFailure" ? 0 : outcome === "failure" ? INCOME[level][0] : incomeCp(outcome === "criticalSuccess" ? level + 1 : level, rank));
+/** Is this item's formula in the character's pf2e formula book? */
+const knows = (who, uuid) => !!uuid && !!who?.formulas?.includes(uuid);
 export const craftRankNeeded = (level) => (level >= 17 ? 4 : level >= 9 ? 3 : 1);
 
 /**
@@ -46,8 +48,9 @@ export const craftRankNeeded = (level) => (level >= 17 ? 4 : level >= 9 ? 3 : 1)
  * half paid, or lowered by the Income Earned value of the crafter's own level for each extra day.
  * A batch of up to four of the same consumable takes one set-up (Skills 37).
  */
-export function craftQuote({ priceCp = 0, per = 1, itemLevel = 0, qty = 1, formula = false, consumable = false, extraDays = 0, magical = false, alchemical = false, uncommon = false }, who = {}) {
+export function craftQuote({ priceCp = 0, per = 1, itemLevel = 0, qty = 1, formula = false, consumable = false, extraDays = 0, magical = false, alchemical = false, uncommon = false, uuid = "" }, who = {}) {
   const problems = [];
+  formula ||= knows(who, uuid);
   const rank = who.skills?.crafting ?? 0;
   const n = int(qty, 1, 99);
   const batches = consumable ? Math.ceil(n / 4) : n;
@@ -115,7 +118,9 @@ export const CATALOGUE = [
   { id: "forgery", kind: "character", skill: "society", rule: rule("/Actions.aspx?ID=2402", "Player Core 244"), fields: [f("item", "text"), f("days", "int", { min: 1, max: 7, def: 1 })], check: () => ({ skill: "society", dc: 20, secret: true }), quote: (p, c) => ({ minutes: p.days * DAY, costCp: 0, problems: c.who?.skills?.society ? [] : ["skillUntrained"] }) },
   { id: "subsist", kind: "character", rule: rule("/Actions.aspx?ID=2368", "Player Core 232"), fields: [days(), f("skill", "skill", { only: ["society", "survival"] })], check: (p) => ({ skill: p.skill, dc: TRAINED_DC }), quote: (p) => ({ minutes: p.days * DAY, costCp: 0, problems: [] }) },
   { id: "rest", kind: "character", rule: rule("/Actions.aspx?ID=2633", "Player Core 440"), fields: [days()], quote: (p) => ({ minutes: p.days * DAY, costCp: 0, problems: [] }) },
-  { id: "shopping", kind: "character", place: "shop", rule: rule("/Rules.aspx?ID=2451", "Player Core 441"), fields: [f("item", "text"), f("priceCp", "price")], quote: (p) => ({ minutes: DAY, costCp: p.priceCp || 0, problems: [] }) },
+  { id: "shopping", kind: "character", place: "shop", rule: rule("/Rules.aspx?ID=2451", "Player Core 441"),
+    // what is bought is handed over once paid; a sale moves nothing: the GM settles it
+    fields: [f("deal", "choice", { choices: ["buy", "sell"], def: "buy" }), f("item", "text"), ITEM, PER, f("priceCp", "price"), f("itemLevel", "int", { min: 0, max: 20, def: 0 }), f("qty", "int", { min: 1, max: 99, def: 1 })], quote: (p) => ({ minutes: DAY, costCp: p.deal === "sell" ? 0 : share(p.priceCp, p.qty, p.per), problems: p.deal === "buy" && p.item.trim() && !p.priceCp ? ["noPrice"] : [] }) },
   { id: "gather-information", kind: "character", skill: "diplomacy", rule: rule("/Actions.aspx?ID=2391", "Player Core 239"), fields: [f("item", "text")], check: () => ({ skill: "diplomacy", dc: TRAINED_DC, secret: true }), quote: () => ({ minutes: 2 * HOUR, costCp: 0, problems: [] }) },
   { id: "repair", kind: "character", skill: "crafting", rule: rule("/Actions.aspx?ID=2384", "Player Core 236"), fields: [f("item", "text"), f("itemLevel", "int", { min: 0, max: 20, def: 1 })], check: (p) => ({ skill: "crafting", dc: DC_BY_LEVEL[p.itemLevel] }), quote: (p, c) => ({ minutes: 10, costCp: 0, problems: c.who?.skills?.crafting ? [] : ["skillUntrained"] }) },
 
@@ -130,7 +135,9 @@ export const CATALOGUE = [
   { id: "npc-spell", kind: "npc", place: "temple", rule: rule("/Rules.aspx?ID=2217", "Player Core 295"),
     fields: [f("item", "text"), { ...RANK, max: 9 }, f("extraCp", "price")], quote: (p) => ({ minutes: 0, costCp: SPELLCASTING_GP[p.rank] * GP + (p.extraCp || 0), problems: [] }) },
   { id: "npc-formula", kind: "npc", place: "workshop", rule: rule("/Rules.aspx?ID=2214", "Player Core 294"),
-    fields: [f("item", "text"), f("itemLevel", "int", { min: 0, max: 20, def: 1 })], quote: (p) => ({ minutes: HOUR, costCp: FORMULA_CP[p.itemLevel], problems: [] }) },
+    fields: [f("item", "text"), ITEM, f("itemLevel", "int", { min: 0, max: 20, def: 1 })],
+    // pf2e's formula book holds compendium or world items, on a character: not a typed name, nor an item somebody carries
+    quote: (p, c) => ({ minutes: HOUR, costCp: FORMULA_CP[p.itemLevel], problems: [...(!p.uuid || /^(Actor|Scene)\./.test(p.uuid) ? ["formulaItem"] : knows(c.asker, p.uuid) ? ["formulaKnown"] : []), ...(c.asker ? [] : ["noReader"])] }) },
   { id: "npc-errand", kind: "npc", rule: rule("/Equipment.aspx?ID=67", "Core Rulebook 294 (legacy)"),
     fields: [f("item", "text"), days(), f("skilled", "bool"), f("danger", "bool")],
     quote: (p) => ({ minutes: p.days * DAY, costCp: p.days * (p.skilled ? 50 : 10) * (p.danger ? 2 : 1), problems: [] }) },

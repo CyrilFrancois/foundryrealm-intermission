@@ -1,7 +1,7 @@
 // One intermission: the days the GM gives, what each character and each NPC does with them, and what the team reserve
 // pays. Pure functions on plain JSON (no Foundry, no DOM): each returns a new state and never changes the one given.
 //
-// State: { schema, title, days, characters: [{ id, name, level, skills: { slug: rank 0–4 }, feats: [slug], coinsCp }],
+// State: { schema, title, days, characters: [{ id, name, level, skills: { slug: rank 0–4 }, feats: [slug], formulas: [item uuid], coinsCp }],
 //   npcs: [{ id, name, building, buildingId, services: [activity id] }], custom: [activity made by the GM], entries }
 // Entry: { id, act, who (character or NPC id), for (character id who asked, optional), params, payer: "reserve"|"character",
 //   note, override: { days, costCp } (GM only), dc (the GM's, null = the rule's), roll: { die, total, message } or null (null dice: the message
@@ -184,11 +184,14 @@ export function quote(state, entry) {
   const def = findActivity(state, entry.act);
   if (!def) return { minutes: 0, costCp: 0, gainCp: 0, problems: ["noActivity"] };
   const who = findPerson(state, def.kind, entry.who);
-  const q = def.quote(cleanParams(def, entry.params), { who, outcome: checkOf(state, entry)?.outcome });
+  const q = def.quote(cleanParams(def, entry.params), { who: who ?? {}, asker: entry.for ? findPerson(state, "character", entry.for) : null, outcome: checkOf(state, entry)?.outcome });
   const o = entry.override;
   if (entry.paid) return { minutes: entry.paid.minutes, costCp: entry.paid.cp, gainCp: q.gainCp ?? 0, problems: [] };
   const problems = q.problems.filter((p) => !(p === "noPrice" && o?.costCp != null));
-  return { minutes: o?.days != null ? o.days * DAY : q.minutes, costCp: o?.costCp ?? q.costCp, gainCp: q.gainCp ?? 0, problems: who ? problems : [...problems, "noPerson"] };
+  const costCp = o?.costCp ?? q.costCp;
+  if (entry.act === "shopping" && costCp && entry.params.deal === "sell") problems.push("aSale"); // coins that would buy nothing
+  else if (entry.act === "shopping" && costCp && !String(entry.params.item ?? "").trim()) problems.push("noItem");
+  return { minutes: o?.days != null ? o.days * DAY : q.minutes, costCp, gainCp: q.gainCp ?? 0, problems: who ? problems : [...problems, "noPerson"] };
 }
 
 /** Is the result known? An activity without a check is decided as it stands; a secret one, only for the GM. */
@@ -196,7 +199,7 @@ export function decided(state, entry) {
   const c = checkOf(state, entry);
   return !c || !!c.outcome;
 }
-/** What a decided activity gives, or null: { kind: "scroll" | "item" | "potion", qty, … } or { kind: "gold", cp }. A check must succeed, but for income, where a failure earns a little. */
+/** What a decided activity gives, or null: { kind: "scroll" | "item" | "potion" | "formula", qty, … } or { kind: "gold", cp }. A check must succeed, but for income, where a failure earns a little. */
 export function gainOf(state, entry) {
   const def = findActivity(state, entry.act);
   if (!def || !decided(state, entry)) return null;
@@ -205,6 +208,11 @@ export function gainOf(state, entry) {
   if (outcome && !["success", "criticalSuccess"].includes(outcome)) return null;
   if (entry.act === "craft-scroll") return { kind: "scroll", qty: p.qty, name: p.item, rank: p.rank, spell: p.spell };
   if (["craft", "npc-forge"].includes(entry.act)) return { kind: "item", qty: p.qty, name: p.item, uuid: p.uuid, priceCp: p.priceCp, level: p.itemLevel ?? 0 };
+  if (entry.act === "shopping") { // a price only the GM gave is for the whole purchase
+    const { costCp } = quote(state, entry), priced = p.priceCp || entry.override?.costCp != null || entry.paid;
+    return p.deal === "buy" && p.item.trim() && priced ? { kind: "item", qty: p.qty, name: p.item, uuid: p.uuid, priceCp: p.priceCp || Math.ceil(costCp / p.qty), level: p.itemLevel } : null;
+  }
+  if (entry.act === "npc-formula") return p.uuid && entry.for ? { kind: "formula", qty: 1, name: p.item, uuid: p.uuid } : null;
   return entry.act === "npc-potion" ? { kind: "potion", qty: p.qty, potion: p.potion } : null;
 }
 /** Does it go through the GM: something to pay, or something to hand over? */

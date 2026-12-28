@@ -49,7 +49,8 @@ It needs neither of them. When they are active in the same world:
 `foundryrealm-intermission.ready` hands over the same object.
 
 ## Known limits
-- « Go shopping or selling » and « Buy a formula » take the coins but put nothing in the inventory.
+- A sale (« Go shopping or selling », « Sell ») moves neither the item nor its coins: the GM settles it.
+- « Buy a formula » needs the item itself dropped on the form; a name typed by hand has no formula in pf2e.
 - « Undo and refund » is refused once the item was used up, sold or renamed away.
 - After the connection was cut, even briefly, the page must be reloaded before it changes anything; the GM is told so.
 

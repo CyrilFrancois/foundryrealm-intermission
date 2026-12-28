@@ -71,6 +71,7 @@
     },
     "Field": {
       "item": "Quoi",
+      "deal": "Acheter ou vendre",
       "priceCp": "Prix de l'objet",
       "itemLevel": "Niveau de l'objet",
       "qty": "Combien",
@@ -93,6 +94,8 @@
     },
     "Choice": {
       "minor": "Mineure",
+      "buy": "Acheter",
+      "sell": "Vendre",
       "lesser": "Inférieure",
       "moderate": "Modérée",
       "greater": "Supérieure",
@@ -147,7 +150,7 @@
       "notPaid": "Il faut d'abord payer.",
       "notMade": "Il faut d'abord réussir le test.",
       "noSpell": "Ces parchemins n'ont pas de sort : passez par « Fabriquer des parchemins » sur la fiche du personnage.",
-      "notAdded": "Cela n'a pas pu être mis dans l'inventaire : réessayez.",
+      "notAdded": "Cela n'a pas pu être remis : réessayez.",
       "spellRank": "Le rang du sort dépasse celui du parchemin.",
       "needsCastings": "Chaque parchemin demande une incantation du sort.",
       "noAction": "Cette action n'existe pas.",
@@ -158,7 +161,12 @@
       "notSaved": "Le paiement n'a pas pu être noté : rien n'a été payé.",
       "noRoller": "Seul un personnage peut lancer ce test : demandez l'activité au nom d'un personnage.",
       "notTakenBack": "Ce que cela a donné n'est plus dans l'inventaire : rien n'a été remboursé.",
-      "notAnItem": "Ce n'est pas un objet."
+      "notAnItem": "Ce n'est pas un objet.",
+      "noItem": "Dites ce qui est acheté.",
+      "aSale": "C'est une vente : elle ne coûte rien. Donnez les pièces sur la feuille du personnage.",
+      "formulaItem": "Déposez l'objet lui-même sur le formulaire, depuis un compendium ou l'onglet Objets : une formule porte sur un vrai objet.",
+      "formulaKnown": "Cette formule est déjà dans le livre de formules du personnage.",
+      "noReader": "Dites quel personnage apprend la formule."
     },
     "OutOf": "{n}/{total} jours",
     "GoldLine": "Réserve {reserve}, demandé {asked}",
@@ -201,7 +209,7 @@
     "StoppedBack": "Remboursement interrompu : regardez la bourse.",
     "MovedBack": "C'est rendu",
     "NotMovedBack": "Ce n'est pas rendu",
-    "StoppedTake": "Annulation interrompue : regardez l'inventaire (ou la bourse, pour l'or gagné).",
+    "StoppedTake": "Annulation interrompue : regardez l'inventaire (la bourse pour l'or gagné, le livre de formules pour une formule).",
     "MovedTake": "C'est repris",
     "NotMovedTake": "C'est encore là",
     "Collect": "Mettre dans l'inventaire",
@@ -253,13 +261,16 @@
     "Received": "Reçu",
     "PaidFor": "Payé",
     "GaveNothing": "Rien obtenu",
-    "GaveFailed": "Cela n'a pas pu être mis dans l'inventaire.",
+    "GaveFailed": "Cela n'a pas pu être remis.",
     "TryAgain": "Réessayer",
     "ToDrop": "Déposez un objet ici pour remplir",
     "Dropped": "Objet : {name}",
     "DroppedLot": "Objet : {name} (prix pour {per})",
-    "StoppedGive": "Arrêté pendant la mise dans l'inventaire : regardez-y d'abord.",
+    "StoppedGive": "Arrêté pendant la remise : regardez d'abord dans l'inventaire (dans le livre de formules, pour une formule).",
     "MovedGive": "Il y est",
-    "NotMovedGive": "Il n'y est pas : le donner"
+    "NotMovedGive": "Il n'y est pas : le donner",
+    "ToSell": "à vendre",
+    "SaleHint": "Ce qui est acheté arrive dans l'inventaire une fois confirmé par le MJ. Une vente ne déplace rien : le MJ règle l'objet et les pièces.",
+    "FormulaOf": "Formule : {name}"
   }
 }

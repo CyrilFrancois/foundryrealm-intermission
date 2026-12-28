@@ -7,7 +7,7 @@ import { mount } from "./screen.js";
 import { chatHtml } from "./chat.js";
 import { esc } from "./text.js";
 import { addScrollButton, compendiumSpells, scrollTemplates } from "./scrolls.js";
-import { deliver, readItem, takeBack } from "./items.js";
+import { deliver, exists, readItem, takeBack } from "./items.js";
 import { moveCoins } from "./turns.js";
 
 const ID = "foundryrealm-intermission";
@@ -34,7 +34,7 @@ export const io = {
   characters: () => members().map((a) => {
     const skills = Object.values(a.skills ?? {});
     return { id: a.id, uuid: a.uuid, name: a.name, img: a.img, level: a.level, skills: Object.fromEntries(skills.map((s) => [s.slug, s.rank ?? 0])), skillNames: Object.fromEntries(skills.map((s) => [s.slug, s.label])),
-      feats: a.itemTypes.feat.map((f) => f.slug), coinsCp: a.inventory.coins.copperValue, flags: flagsOf(a) };
+      feats: a.itemTypes.feat.map((f) => f.slug), formulas: (a.system?.crafting?.formulas ?? []).map((f) => f.uuid), coinsCp: a.inventory.coins.copperValue, flags: flagsOf(a) };
   }),
   reserve: () => purseOf(chosenReserve()),
   purse: (uuid) => purseOf(uuid && fromUuidSync(uuid)),
@@ -58,6 +58,7 @@ export const io = {
   },
   say: (kind, data) => ChatMessage.create({ content: chatHtml(kind, data, t, lang()), speaker: speakerOf(data) }),
   deliver,
+  exists,
   takeBack,
   turns: (id) => game.actors.get(id).flags?.[ID]?.turn ?? {},
   saved: async (id) => (await CONFIG.DatabaseBackend.get(foundry.documents.BaseActor, { query: { _id: id } }))[0]?.flags?.[ID]?.turn ?? {},

@@ -17,7 +17,7 @@
 //   reserve() → { uuid, cp } | null, purse(uuid) → { uuid, cp } | null, write(actorId, { set: { path: value }, del: [path] }),
 //   take(uuid, cp) → false when the purse is short, give(uuid, cp), roll(entry, check) → { die, total, message } | null,
 //   dice(message, entryId) → { die, total } | null, say(kind, data), now(),
-//   deliver(entry, gain, character id or null = the party) → { items } | null when nothing was added, takeBack(got) → false when it is gone,
+//   deliver(entry, gain, character id or null = the party) → { items } | null when nothing was added, takeBack(got) → false when it is gone, exists(uuid),
 //   turns(actorId), mark(actorId, token, count), wait(ms): turns.js's, onChange(fn) }
 import * as C from "./core.js";
 import { findActivity } from "./core.js";
@@ -126,6 +126,8 @@ export function createStore(io) {
   const confirm = (id) => inTurn(id, async () => {
     const state = assemble(io), e = entryIn(state, id), reserve = io.reserve();
     const { pay: due, state: next } = C.confirm(state, id, reserve?.cp ?? null);
+    const gain = C.gainOf(next, entryIn(next, id));
+    if (gain?.kind === "formula" && !(await io.exists(gain.uuid))) throw fail("formulaItem"); // before any coin: it could never be handed over
     const purse = due.from === "reserve" ? reserve?.uuid ?? null : state.characters.find((c) => c.id === due.from)?.uuid ?? null;
     await record(id, "paying", { [`payments.${id}`]: { state: "paying", cp: due.cp, from: due.from, purse, minutes: entryIn(next, id).paid.minutes, entry: planOf(state, e), by: io.user.name, at: io.now(), got: null } });
     if (!(await coins(purse, due.cp, io.take))) { await certain(unpay(id)); throw fail("notTaken"); }
