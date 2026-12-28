@@ -27,8 +27,12 @@ proposés sont facultatifs. À essayer d'abord dans un monde à part.
 - Rules prices and days for the usual downtime activities; the GM can change any price, duration or DC, and invent
   activities.
 - NPCs offer services (forge, potions, spells, errands), paid from the party's reserve.
-- The GM confirms and pays, one activity at a time; « Undo and refund » gives the coins back.
-- Scrolls that were paid for and succeeded go into the character's inventory.
+- The GM confirms and pays, one activity at a time, on the activity's own line.
+- Once paid and rolled, the line and the chat say the roll, the degree of success, what it gave, the days and the price.
+  What was made is a real item in the inventory; income goes to the character's purse on the GM's click. « Undo and
+  refund » takes it back and gives the coins back.
+- Drop an item on « Craft an item » or « Have an item made » to fill in its price, level and traits, and to receive
+  that very item. A name typed by hand gives a plain piece of equipment with that name, level and price.
 
 Characters must be in the party folder of the Actors tab. The module keeps its data in flags on those actors.
 
@@ -45,8 +49,9 @@ It needs neither of them. When they are active in the same world:
 `foundryrealm-intermission.ready` hands over the same object.
 
 ## Known limits
-- The window is plain for now; a look closer to Foundry's own is on the roadmap.
-- Bought items other than scrolls do not go into an inventory yet.
+- « Go shopping or selling » and « Buy a formula » take the coins but put nothing in the inventory.
+- « Undo and refund » is refused once the item was used up, sold or renamed away.
+- After the connection was cut, even briefly, the page must be reloaded before it changes anything; the GM is told so.
 
 ## Licence
 MIT, see `LICENSE`.

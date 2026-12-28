@@ -5,7 +5,7 @@
 //   npcs: [{ id, name, building, buildingId, services: [activity id] }], custom: [activity made by the GM], entries }
 // Entry: { id, act, who (character or NPC id), for (character id who asked, optional), params, payer: "reserve"|"character",
 //   note, override: { days, costCp } (GM only), dc (the GM's, null = the rule's), roll: { die, total, message } or null (null dice: the message
-//   holds a secret result), got (scrolls received), status: "planned"|"paying"|"confirmed"|"refunding" (store.js), paid: { cp, from, minutes } }
+//   holds a secret result), got (what it gave, see store.js), status: "planned"|"paying"|"confirmed"|"refunding" (store.js), paid: { cp, from, minutes } }
 import { CATALOGUE, cleanParams, DAY } from "./rules.js";
 export { DAY };
 export const SCHEMA = 1;
@@ -191,6 +191,25 @@ export function quote(state, entry) {
   return { minutes: o?.days != null ? o.days * DAY : q.minutes, costCp: o?.costCp ?? q.costCp, gainCp: q.gainCp ?? 0, problems: who ? problems : [...problems, "noPerson"] };
 }
 
+/** Is the result known? An activity without a check is decided as it stands; a secret one, only for the GM. */
+export function decided(state, entry) {
+  const c = checkOf(state, entry);
+  return !c || !!c.outcome;
+}
+/** What a decided activity gives, or null: { kind: "scroll" | "item" | "potion", qty, … } or { kind: "gold", cp }. A check must succeed, but for income, where a failure earns a little. */
+export function gainOf(state, entry) {
+  const def = findActivity(state, entry.act);
+  if (!def || !decided(state, entry)) return null;
+  const p = cleanParams(def, entry.params), outcome = checkOf(state, entry)?.outcome;
+  if (entry.act === "earn-income") { const cp = quote(state, entry).gainCp; return cp ? { kind: "gold", cp } : null; }
+  if (outcome && !["success", "criticalSuccess"].includes(outcome)) return null;
+  if (entry.act === "craft-scroll") return { kind: "scroll", qty: p.qty, name: p.item, rank: p.rank, spell: p.spell };
+  if (["craft", "npc-forge"].includes(entry.act)) return { kind: "item", qty: p.qty, name: p.item, uuid: p.uuid, priceCp: p.priceCp, level: p.itemLevel ?? 0 };
+  return entry.act === "npc-potion" ? { kind: "potion", qty: p.qty, potion: p.potion } : null;
+}
+/** Does it go through the GM: something to pay, or something to hand over? */
+export const forGM = (state, entry) => quote(state, entry).costCp > 0 || entry.override?.costCp != null || !!gainOf(state, entry);
+
 /** Days of one person in minutes of work (480 = one day): { total, used, left, firm }; firm = paid or free of charge. */
 export function budget(state, who) {
   const total = state.days * DAY;
@@ -245,7 +264,8 @@ export function confirm(state, id, reserveCp) {
 export function refund(state, id) {
   const next = clone(state), e = entryOf(next, id);
   if (e.status !== "confirmed") throw fail("notConfirmed");
-  if (e.got) throw fail("collected");
+  if (e.got?.state === "giving") throw fail("interrupted");
+  if (e.got?.state === "given" && !e.got.items && !e.got.cp) throw fail("collected"); // which item it was is not known
   const { cp, from } = e.paid;
   const purse = from !== "reserve" && findPerson(next, "character", from);
   if (purse === null) throw fail("noPerson"); // nobody left to give the coins back to
@@ -258,7 +278,7 @@ export function refund(state, id) {
 export function overview(state, reserveCp) {
   const rows = state.entries.map((e) => {
     const q = quote(state, e), why = refusals(state, e.id, reserveCp);
-    return { entry: e, def: findActivity(state, e.act), check: checkOf(state, e), ...q, why, tooDear: why.some((w) => w.code === "tooDear"), tooLong: why.some((w) => w.code === "tooLong") };
+    return { entry: e, def: findActivity(state, e.act), check: checkOf(state, e), ...q, why, gain: gainOf(state, e), forGM: forGM(state, e), waits: e.status === "planned" && decided(state, e) && forGM(state, e), tooDear: why.some((w) => w.code === "tooDear"), tooLong: why.some((w) => w.code === "tooLong") };
   });
   const askedCp = rows.filter((r) => r.entry.status === "planned" && r.entry.payer === "reserve").reduce((s, r) => s + r.costCp, 0);
   const paidCp = rows.filter((r) => r.entry.paid?.from === "reserve").reduce((s, r) => s + r.entry.paid.cp, 0);

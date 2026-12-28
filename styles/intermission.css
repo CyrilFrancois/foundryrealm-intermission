@@ -1,78 +1,97 @@
-.frinter-body, .frinter-dialog { --fi-ink: #2b2620; --fi-soft: #6b6257; --fi-line: #d9cfbf; --fi-card: #fffdf8; --fi-accent: #5b3f8c; --fi-short: #b3141d; --fi-ok: #2f6b3a; color: var(--fi-ink); font-size: 15px; line-height: 1.4; }
-.frinter h2 { font-size: 1.15rem; margin: 0 0 .5rem; border: 0; }
-.frinter h3, .frinter-form h3 { font-size: 1rem; margin: 0; border: 0; }
+/* The intermission on Foundry's and pf2e's own theme colours and fonts: light and dark follow the player's theme. */
+.frinter, .frinter-dialog, .frinter-scroll, .frinter-chat { --fi-line: color-mix(in srgb, var(--color-text-primary) 35%, transparent); --fi-soft: var(--color-text-secondary); --fi-short: var(--frinter-short, #a80000); --fi-ok: var(--frinter-ok, #1f6b2b); --fi-head: var(--color-pf-primary, #5e0000); }
+/* read on the nearest theme: a window may have another one than the page */
+.theme-light { --frinter-short: #a80000; --frinter-ok: #1f6b2b; }
+.theme-dark { --frinter-short: #ff8a80; --frinter-ok: #7ed491; }
+.frinter-body { container-type: inline-size; }
+.frinter { color: var(--color-text-primary); font-size: var(--font-size-14); line-height: 1.35; }
+.frinter ul { list-style: none; margin: 0; padding: 0; }
+.frinter p { margin: 0; }
 .frinter small { color: var(--fi-soft); font-weight: normal; }
 .frinter .is-short, .frinter-dialog .is-short { color: var(--fi-short); font-weight: 700; }
-.frinter { max-width: 46rem; margin: 0 auto; }
-.frinter-top { display: flex; flex-wrap: wrap; gap: .4rem 2rem; justify-content: space-between; align-items: center; }
-.frinter-top h2 { margin: 0; font-size: 1.4rem; }
+.frinter button, .frinter-dialog button { width: auto; }
+.frinter button:focus-visible { outline: 2px solid var(--color-warm-2, currentcolor); outline-offset: 1px; }
+.frinter img, .frinter-dialog img, .frinter-chat img { border: 0; }
+.frinter-icon { flex: 0 0 32px; width: 32px; height: 32px; object-fit: cover; border-radius: 3px; }
+.frinter-unit { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: -3px; margin-inline-end: 4px; }
+
+.frinter-top { display: flex; flex-wrap: wrap; gap: .4rem 2rem; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--fi-line); padding-bottom: .4rem; }
+.frinter-top h2 { margin: 0; border: 0; font-family: var(--serif, var(--font-h2)); font-size: 1.5rem; }
 .frinter-top label { display: flex; align-items: center; gap: .5rem; }
-.frinter-top input { width: 5rem; }
-.frinter-message { margin: .4rem 0; color: var(--fi-short); }
-.frinter-person { background: var(--fi-card); border: 1px solid var(--fi-line); border-radius: 8px; padding: .8rem 1rem; margin-bottom: .8rem; }
-.frinter-person > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem 1rem; margin-bottom: .3rem; }
-.frinter ul { list-style: none; margin: 0; padding: 0; }
-.frinter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; align-items: center; padding: .4rem 0; border-top: 1px solid var(--fi-line); margin: 0; }
-.frinter-row > p, .frinter-row > .frinter-check-row, .frinter-detail { grid-column: 1 / -1; }
+.frinter-top input { width: 5rem; text-align: center; }
+.frinter-message:not(:empty) { margin: .4rem 0; color: var(--fi-short); }
+
+/* a person: pf2e's dark red list header over a framed list */
+.frinter-person { border: 1px solid var(--fi-line); border-radius: 4px; margin: .7rem 0; }
+.frinter-person > header { display: flex; align-items: center; gap: .6rem; padding: 3px 8px 3px 3px; background: var(--fi-head); color: var(--text-light, #fff); border-radius: 3px 3px 0 0; }
+.frinter-person > header h3 { flex: 1; margin: 0; border: 0; color: inherit; font-family: var(--serif, var(--font-h3)); font-size: 1.1rem; }
+.frinter-person > header :is(small, .frinter-budget) { color: inherit; }
+.frinter-person > header .is-short { text-decoration: underline; text-underline-offset: 3px; }
+.frinter-face { flex: 0 0 34px; width: 34px; height: 34px; object-fit: cover; object-position: top; border-radius: 3px; }
+.frinter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem 1rem; align-items: center; padding: .4rem .5rem; margin: 0; }
+.frinter-row + .frinter-row, .frinter-pay + .frinter-pay { border-top: 1px solid var(--fi-line); }
+.frinter-row > :is(p, .frinter-check-row, .frinter-detail, .frinter-stopped, .frinter-wait) { grid-column: 1 / -1; margin-inline-start: 40px; }
 .frinter-days { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.frinter-check-row { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; }
+.frinter-check-row, .frinter-wants, .frinter-outcome { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; }
 .frinter-dc { display: inline-flex; align-items: center; gap: .35rem; }
-.frinter-dc input { width: 3.6rem; }
-.frinter-result { font-weight: 600; }
-.frinter-result.is-success, .frinter-result.is-criticalSuccess, .frinter-done { color: var(--fi-ok); font-weight: 600; }
-.frinter-result.is-failure, .frinter-result.is-criticalFailure { color: var(--fi-short); }
-.frinter-why { margin: 0; color: var(--fi-short); font-size: .9rem; }
-.frinter-detail { background: #f6f0e4; border-radius: 6px; padding: .5rem .7rem; margin-top: .3rem; }
-.frinter-detail p { margin: 0 0 .4rem; }
-/* buttons side by side share one size */
-.frinter-actions { display: grid; grid-template-columns: repeat(auto-fit, min(100%, 13.5rem)); gap: .5rem; }
-.frinter-form .frinter-actions { grid-template-columns: 1fr 1fr; }
-.frinter-gm { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.frinter-gm { margin-bottom: 1rem; }
-.frinter-empty { color: var(--fi-soft); margin: .4rem 0; }
-.frinter .frinter-add { margin: .5rem 0 0; }
-.frinter-gold { border-top: 2px solid var(--fi-line); padding-top: .6rem; }
-.frinter-gold dl { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; margin: .6rem 0; }
-.frinter-gold dt { color: var(--fi-soft); font-size: .85rem; }
-.frinter-gold dd { margin: 0; font-size: 1.2rem; font-weight: 600; }
-.frinter-gold > ul { background: var(--fi-card); border: 1px solid var(--fi-line); border-radius: 8px; padding: .3rem 1rem; margin-bottom: 1rem; }
-.frinter-pay { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .1rem 1rem; align-items: center; padding: .4rem 0; margin: 0; }
-.frinter-pay + .frinter-pay { border-top: 1px solid var(--fi-line); }
+.frinter-dc input { width: 3.4rem; text-align: center; }
+.frinter-result { font-weight: 700; }
+.frinter :is(.is-success, .is-criticalSuccess), .frinter-gave, .frinter-done { color: var(--fi-ok); }
+.frinter :is(.is-failure, .is-criticalFailure) { color: var(--fi-short); }
+.frinter-gave, .frinter-done, .frinter-price { font-weight: 600; }
+.frinter-price { white-space: nowrap; }
+.frinter-why { color: var(--fi-short); font-size: var(--font-size-13); }
+.frinter-detail { border-inline-start: 3px solid var(--fi-head); padding: .2rem .6rem; }
+.frinter-detail .frinter-actions { margin-top: .3rem; }
+.frinter-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.frinter-gm { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .8rem; }
+.frinter-empty { color: var(--fi-soft); padding: .5rem; }
+.frinter .frinter-add { margin: 0; padding: .4rem .5rem; border-top: 1px solid var(--fi-line); }
+
+.frinter-gold { border-top: 1px solid var(--fi-line); padding-top: .5rem; }
+.frinter-gold h2 { margin: .8rem 0 .4rem; border: 0; font-family: var(--serif, var(--font-h2)); font-size: 1.25rem; }
+.frinter-gold dl { display: flex; flex-wrap: wrap; gap: .6rem 1.8rem; margin: .5rem 0; }
+.frinter-gold dt { color: var(--fi-soft); text-shadow: none; font-size: var(--font-size-12); }
+.frinter-gold dd { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.frinter-gold > ul { border: 1px solid var(--fi-line); border-radius: 4px; }
+.frinter-pay { display: flex; flex-wrap: wrap; gap: .2rem .7rem; align-items: center; padding: .4rem .5rem; margin: 0; }
+.frinter-pay > .frinter-icon + span { flex: 1; min-width: 10rem; }
 .frinter-pay small { display: block; }
-.frinter-pay .frinter-why { grid-column: 1 / -1; order: 1; }
-.frinter-price { font-weight: 600; white-space: nowrap; }
-.frinter button, .frinter-form button { width: auto; min-height: 32px; padding: .25rem .7rem; border: 1px solid var(--fi-accent); border-radius: 6px; background: transparent; color: var(--fi-accent); font: inherit; cursor: pointer; }
-.frinter button[data-action="confirm"]:not(:disabled), .frinter-form button[type="submit"] { background: var(--fi-accent); color: #fff; }
-.frinter button:disabled { border-color: var(--fi-line); color: var(--fi-soft); cursor: not-allowed; }
-.frinter button:focus-visible, .frinter-form :focus-visible, .frinter input:focus-visible { outline: 3px solid #c9a227; outline-offset: 1px; }
+.frinter-pay > :is(.frinter-why, .frinter-stopped) { flex-basis: 100%; order: 1; }
+
 /* an activity's name and the fold are text you can press, not framed buttons */
-.frinter button.frinter-name, .frinter button.frinter-fold { border: 0; color: inherit; text-align: left; padding: .2rem 0; height: auto; white-space: normal; }
-.frinter button.frinter-name::before, .frinter button.frinter-fold::before { content: "▸"; display: inline-block; width: 1em; color: var(--fi-accent); }
-.frinter button[aria-expanded="true"]::before { content: "▾"; }
-.frinter button.frinter-fold { width: 100%; font-size: 1.05rem; }
-.frinter-wait::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: .4em; border: 2px solid var(--fi-line); border-top-color: var(--fi-accent); border-radius: 50%; vertical-align: -.1em; animation: frinter-turn .8s linear infinite; }
+.frinter button:is(.frinter-name, .frinter-fold) { display: flex; align-items: center; justify-content: flex-start; gap: .5rem; width: 100%; height: auto; min-height: 32px; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-size: inherit; text-align: start; white-space: normal; }
+.frinter button:is(.frinter-name, .frinter-fold):hover { text-shadow: 0 0 6px var(--color-shadow-primary, transparent); }
+.frinter button:is(.frinter-name, .frinter-fold)::after { content: "\f078"; font: var(--fa-font-solid, 900 1em "Font Awesome 6 Pro"); font-size: .7em; color: var(--fi-soft); }
+.frinter button[aria-expanded="true"]::after { content: "\f077"; }
+.frinter button.frinter-fold { font-size: 1.05rem; }
 .frinter-wait { color: var(--fi-soft); }
+.frinter-wait::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-inline-end: .4em; border: 2px solid var(--fi-line); border-top-color: currentcolor; border-radius: 50%; vertical-align: -.1em; animation: frinter-turn .8s linear infinite; }
 @keyframes frinter-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .frinter-wait::before { animation-duration: 4s; } }
-.frinter-stopped p { margin: 0 0 .4rem; }
-.frinter .frinter-gm button { min-width: 11rem; }
-.frinter .frinter-chip button { min-width: 0; }
-.frinter-form fieldset { border: 1px solid var(--fi-line); border-radius: 6px; margin: 0; }
-.frinter-chip { border: 1px solid var(--fi-line); border-radius: 6px; padding: .1rem .1rem .1rem .6rem; background: var(--fi-card); }
-.frinter .frinter-chip button { border: 0; }
-.frinter-dialog { box-sizing: border-box; border: 1px solid var(--fi-line); border-radius: 10px; background: var(--fi-card); width: min(26rem, 94vw); max-height: 92vh; overflow: auto; padding: 1rem 1.2rem; }
-.frinter-dialog::backdrop { background: rgb(30 20 10 / 45%); }
-.frinter-form { display: grid; gap: .6rem; }
-.frinter-form label { display: grid; gap: .15rem; }
-.frinter-form label.frinter-check { display: flex; align-items: center; gap: .5rem; }
-.frinter-form input:not([type="checkbox"]), .frinter-form select, .frinter-form textarea, .frinter input { font: inherit; color: inherit; padding: .35rem .5rem; border: 1px solid #a89b87; border-radius: 5px; background: #fff; min-height: 34px; box-sizing: border-box; }
+.frinter-stopped p { margin: 0 0 .3rem; }
+.frinter-chip { display: inline-flex; align-items: center; border: 1px solid var(--fi-line); border-radius: 4px; padding-inline-start: .4rem; }
+.frinter .frinter-chip button { border: 0; background: none; }
+
+/* forms */
+.application .frinter-form > h3 { display: none; } /* the window's title says it */
+.frinter-form { display: flex; flex-direction: column; gap: .5rem; }
 .frinter-form p { margin: 0; }
-.frinter-source { color: var(--fi-soft); font-size: .9rem; }
-.frinter-preview { font-size: 1.1rem; }
+.frinter-form .form-group { margin: 0; }
+.frinter-form .form-group > label { line-height: 1.2; }
+.frinter-what { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: .3rem .7rem; align-items: start; }
+.frinter-what .frinter-icon { width: 48px; height: 48px; }
+.frinter-form fieldset { display: grid; gap: .35rem; margin: 0; }
+.frinter-offer, .frinter-castings { display: flex; align-items: center; gap: .5rem; }
+.frinter-offer .frinter-icon { flex-basis: 24px; width: 24px; height: 24px; }
+.frinter-drop { border: 1px dashed var(--fi-line); border-radius: 4px; padding: .4rem .6rem; color: var(--fi-soft); text-align: center; }
+.frinter-preview { font-weight: 600; }
+.frinter-preview .frinter-unit + span { margin-inline-end: .8rem; }
 .frinter-error { color: var(--fi-short); }
 .frinter-error:empty { display: none; }
-/* inside Foundry the screen brings its own paper, so its ink stays readable whatever theme the player uses */
-.application .frinter-body { background: #f3ecdf; padding: 1rem; border-radius: 6px; }
-.application :is(.frinter-body, .frinter-dialog) :is(h2, h3, label, dd:not(.is-short)) { color: var(--fi-ink); }
-.application .frinter-body label.frinter-dc, .application .frinter-body dt { color: var(--fi-soft); }
-.application .frinter-body :is(.frinter-name, .frinter-fold) { justify-content: flex-start; }
+.frinter-scroll { display: flex; flex-direction: column; gap: .5rem; }
+.frinter-scroll p { margin: 0; }
+
+.frinter-chat { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: .5rem; align-items: start; }
+.frinter-chat img { width: 36px; height: 36px; border-radius: 3px; }
+.frinter-chat p { margin: 0 0 .15rem; }

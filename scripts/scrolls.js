@@ -4,6 +4,7 @@ import { addEntry, overview } from "./core.js";
 import { SCROLL_GP } from "./rules.js";
 import { entryId } from "./store.js";
 import { formatCp, GP } from "./money.js";
+import { mountSpells } from "./spells.js";
 import { esc, timeText } from "./text.js";
 
 const ID = "foundryrealm-intermission";
@@ -27,12 +28,12 @@ export function scrollTemplates() {
 /** The compendium's scrollable spells: name, rank, rarity, uuid. */
 export function compendiumSpells() {
   return (spells ??= (async () => {
-    const index = await game.packs.get(SPELL_PACK)?.getIndex({ fields: ["system.level.value", "system.traits.value", "system.traits.rarity", "system.ritual"] });
+    const index = await game.packs.get(SPELL_PACK)?.getIndex({ fields: ["system.level.value", "system.traits.value", "system.traits.rarity", "system.traits.traditions", "system.ritual", "img"] });
     return [...(index ?? [])].filter((e) => e.type === "spell" && !e.system?.ritual && !["cantrip", "focus"].some((x) => e.system?.traits?.value?.includes(x)))
-      .map((e) => ({ name: e.name, rank: e.system.level.value, rarity: e.system.traits?.rarity, uuid: e.uuid ?? `Compendium.${SPELL_PACK}.Item.${e._id}` })).sort((a, b) => a.name.localeCompare(b.name));
+      .map((e) => ({ name: e.name, rank: e.system.level.value, rarity: e.system.traits?.rarity, traditions: e.system.traits?.traditions ?? [], img: e.img, uuid: e.uuid ?? `Compendium.${SPELL_PACK}.Item.${e._id}` })).sort((a, b) => a.name.localeCompare(b.name));
   })().catch((err) => { spells = null; throw err; }));
 }
-const seen = (s) => ({ name: s.name, rank: s.baseRank, rarity: s.rarity, uuid: s.sourceId ?? s.uuid });
+const seen = (s) => ({ name: s.name, rank: s.baseRank, rarity: s.rarity, traditions: s.system?.traits?.traditions ?? [], img: s.img, own: s.parent?.documentName === "Actor", uuid: s.sourceId ?? s.uuid });
 /** The spells of the sheet that can go in a scroll, one per source, lowest rank first. */
 export const ownSpells = (actor) => [...new Map(actor.itemTypes.spell.filter(scrollable).map((s) => [s.sourceId ?? s.name, seen(s)])).values()].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
 
@@ -57,16 +58,15 @@ export async function findSpell(actor, uuid) {
   return spell ?? actor?.itemTypes.spell.find((s) => s.sourceId === uuid || s.uuid === uuid) ?? null;
 }
 
-/** Put a batch in its crafter's inventory; false when nothing was added. The spell is read and checked again here. */
-export async function deliver(entry) {
-  const { spell: uuid, rank, qty } = entry.params, actor = game.actors.get(entry.who), spell = await findSpell(actor, uuid);
+/** A batch as pf2e's own scroll item: its spell, read and checked again here; without a spell, the blank scroll of that rank. */
+export async function deliverScroll(actor, { spell: uuid, rank, qty }) {
+  const template = (await scrollTemplates()).get(rank);
+  if (!template) throw fail("notAdded");
+  if (!uuid) return template.toObject();
+  const spell = await findSpell(actor, uuid);
   if (!scrollable(spell)) throw fail("badSpell");
   if (spell.baseRank > rank) throw fail("spellRank");
-  const template = (await scrollTemplates()).get(rank);
-  if (!actor || !template) return false;
-  const src = scrollSource(template, spell, rank, qty), count = () => actor.itemTypes.consumable.filter((i) => i.name === src.name).reduce((n, i) => n + i.quantity, 0), before = count();
-  try { await actor.inventory.add(src, { stack: true }); } catch (err) { console.error(`${ID} | scrolls`, err); }
-  return count() >= before + qty; // what the sheet holds, not what add() says: it can throw after creating them
+  return scrollSource(template, spell, rank, qty);
 }
 
 /** The activity the dialog's choices make, for core.js's addEntry. */
@@ -81,60 +81,61 @@ export async function scrollDialog(actor, { store, t, lang }) {
 }
 
 async function dialog(actor, store, t, lang) {
-  const known = new Map(), own = ownSpells(actor), option = (s) => { known.set(s.uuid, s); return `<option value="${esc(s.uuid)}">${esc(`${s.name} (${s.rank})`)}</option>`; };
+  const own = ownSpells(actor), field = (label, name, html) => `<div class="form-group"><label>${esc(label)}</label><div class="form-fields">${html}</div></div>`;
   const formulas = new Set(((await actor.crafting?.getFormulas?.().catch(() => [])) ?? []).map((f) => f.uuid));
   const most = store.user.isGM ? 10 : Math.min(10, Math.max(1, Math.ceil((actor.level ?? 1) / 2)));
-  const ranks = Array.from({ length: most }, (_, i) => i + 1);
-  const content = `<div class="frinter-body frinter-form">
-    <label>${esc(t("Scroll.Rank"))}<select name="rank">${ranks.map((r) => `<option value="${r}">${esc(t("Scroll.RankOption", { rank: r, level: 2 * r - 1, price: formatCp(SCROLL_GP[r] * GP, lang) }))}</option>`).join("")}</select></label>
-    <label>${esc(t("Scroll.Search"))}<input type="search" name="filter" placeholder="${esc(t("Scroll.SearchHint"))}"></label>
-    <label>${esc(t("Scroll.Spell"))}<select name="spell"><option value="">${esc(t("Scroll.NoSpell"))}</option>${own.length ? `<optgroup label="${esc(t("Scroll.OwnSpells"))}">${own.map(option).join("")}</optgroup>` : ""}<optgroup label="${esc(t("Scroll.Compendium"))}" data-pack><option value="" disabled>${esc(t("Scroll.Loading"))}</option></optgroup></select></label>
-    <p class="frinter-drop" data-drop>${esc(t("Scroll.DropHint"))}</p>
-    <label>${esc(t("Scroll.Quantity"))}<input type="number" name="qty" value="4" min="1" max="99" step="1"></label>
-    <label>${esc(t("Payer"))}<select name="payer"><option value="reserve">${esc(t("PayReserve"))}</option><option value="character">${esc(t("PayCharacter"))}</option></select></label>
-    <label class="frinter-check"><input type="checkbox" name="castings"> <span data-castings></span></label>
+  const ranks = Array.from({ length: most }, (_, i) => i + 1), items = await scrollTemplates();
+  const content = document.createElement("div"); // a bare <div>: Foundry copies its markup as it is; listeners come at render
+  content.innerHTML = `<div class="frinter-scroll">
+    ${field(t("Scroll.Rank"), "rank", `<select name="rank">${ranks.map((r) => `<option value="${r}">${esc(t("Scroll.RankOption", { rank: r, level: 2 * r - 1, price: formatCp(SCROLL_GP[r] * GP, lang) }))}</option>`).join("")}</select>`)}
+    <div data-spells></div><p class="frinter-drop" data-drop></p>
+    ${field(t("Scroll.Quantity"), "qty", `<input type="number" name="qty" value="4" min="1" max="99" step="1">`)}
+    ${field(t("Payer"), "payer", `<select name="payer"><option value="reserve">${esc(t("PayReserve"))}</option><option value="character">${esc(t("PayCharacter"))}</option></select>`)}
+    <label class="frinter-castings"><input type="checkbox" name="castings"> <span data-castings></span></label>
     <p class="frinter-preview" data-cost aria-live="polite"></p><p class="frinter-error" data-why role="alert"></p></div>`;
-  const read = (form, uuids) => {
-    const f = form.elements, rank = Number(f.rank.value);
-    return scrollRequest(actor.id, { rank, qty: Number(f.qty.value), spell: known.get(f.spell.value), castings: f.castings.checked, payer: f.payer.value, formula: formulas.has(uuids?.get(rank)?.uuid) });
+  let form = null, picker = null;
+  const at = (name) => form.querySelector(`[name="${name}"]`);
+  const read = () => {
+    const rank = Number(at("rank").value);
+    return scrollRequest(actor.id, { rank, qty: Number(at("qty").value), spell: picker.chosen(), castings: at("castings").checked, payer: at("payer").value, formula: formulas.has(items.get(rank)?.uuid) });
   };
-  const items = await scrollTemplates();
-  const refresh = (form) => {
-    const f = form.elements, rank = Number(f.rank.value), typed = f.filter.value.trim().toLowerCase();
-    for (const o of f.spell.options) if (o.value) { o.disabled = known.get(o.value)?.rank > rank; o.hidden = !!typed && !o.textContent.toLowerCase().includes(typed); }
-    if (f.spell.selectedOptions[0]?.disabled) f.spell.value = "";
-    const ask = read(form, items);
+  const refresh = () => {
+    const rank = Number(at("rank").value);
+    picker.set((picker.chosen()?.rank ?? 0) > rank ? { rank, chosen: null } : { rank });
+    const ask = read(), why = form.querySelector("[data-why]"), cost = form.querySelector("[data-cost]");
+    form.querySelector("[data-drop]").textContent = ask.params.spell ? t("Scroll.Chosen", { spell: ask.params.item, rank }) : t("Scroll.NoSpell");
     form.querySelector("[data-castings]").textContent = t("Scroll.Castings", { quantity: ask.params.qty, spell: ask.params.item || "…", rank });
-    const why = form.querySelector("[data-why]"), cost = form.querySelector("[data-cost]");
     try {
       const row = overview(addEntry(store.state(), { ...ask, id: "preview" }), store.reserveCp()).rows.at(-1);
       cost.textContent = t("Scroll.Cost", { price: formatCp(row.costCp, lang), time: timeText(row.minutes, t, lang) });
       why.textContent = row.why.filter((w) => w.code !== "needsCastings").map((w) => t(`Why.${w.code}`, { cp: formatCp(w.cp ?? 0, lang), time: timeText(w.minutes ?? 0, t, lang) })).join(" ");
     } catch (err) { cost.textContent = ""; why.textContent = t(`Why.${err.code ?? "unknown"}`); }
   };
+  const wire = (root) => {
+    form = root;
+    picker = mountSpells(form.querySelector("[data-spells]"), { spells: own, rank: 1, max: most, loading: true, price: (rank) => formatCp(SCROLL_GP[rank] * GP, lang),
+      words: { rank: (rank) => t("Scroll.RankShort", { rank }), tradition: (x) => game.i18n.localize(CONFIG.PF2E.magicTraditions[x] ?? x), own: t("Scroll.OwnSpells"), tooHigh: t("Scroll.TooHigh"), none: t("Scroll.None"), search: t("Scroll.SearchHint"), list: t("Scroll.Spell"), loading: t("Scroll.Loading"), count: (n) => t("Scroll.Count", { n }) },
+      // a spell above the scroll's rank raises the rank to its own
+      onPick: (s) => { if (Number(at("rank").value) < s.rank) at("rank").value = String(s.rank); queueMicrotask(refresh); } });
+    for (const n of ["rank", "qty", "payer", "castings"]) at(n).addEventListener("input", refresh);
+    form.addEventListener("dragover", (e) => e.preventDefault());
+    form.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      let doc = null;
+      try { doc = await fromUuid(JSON.parse(e.dataTransfer.getData("text/plain")).uuid); } catch { /* not a document */ }
+      if (!scrollable(doc)) return ui.notifications.warn(t("Why.badSpell"));
+      if (doc.baseRank > most) return ui.notifications.warn(t("Scroll.TooHigh"));
+      picker.add(seen(doc));
+    });
+    const mine = new Set(own.map((s) => s.uuid));
+    compendiumSpells().then((list) => { picker.set({ loading: false, spells: [...own, ...list.filter((s) => !mine.has(s.uuid))] }); refresh(); })
+      .catch((err) => { picker.set({ loading: false }); ui.notifications.warn(t("Scroll.LoadFailed")); console.warn(`${ID} | compendium`, err); });
+    refresh();
+  };
   const ask = await foundry.applications.api.DialogV2.wait({
-    window: { title: t("Scroll.Title", { actor: actor.name }), icon: "fa-solid fa-scroll" }, position: { width: 460 }, content, rejectClose: false,
-    render: (_event, app) => {
-      const form = app.element.querySelector("form") ?? app.element, group = form.querySelector("[data-pack]");
-      form.addEventListener("input", () => refresh(form));
-      const drop = form.querySelector("[data-drop]");
-      drop.addEventListener("dragover", (e) => e.preventDefault());
-      drop.addEventListener("drop", async (e) => {
-        e.preventDefault();
-        let doc = null;
-        try { doc = await fromUuid(JSON.parse(e.dataTransfer.getData("text/plain")).uuid); } catch { /* not a document */ }
-        if (!scrollable(doc)) return ui.notifications.warn(t("Why.badSpell"));
-        const s = seen(doc);
-        if (!known.has(s.uuid)) form.elements.spell.insertAdjacentHTML("beforeend", option(s));
-        form.elements.spell.value = s.uuid;
-        drop.textContent = t("Scroll.Dropped", { name: s.name });
-        refresh(form);
-      });
-      compendiumSpells().then((list) => { group.innerHTML = list.filter((s) => !known.has(s.uuid)).map(option).join(""); refresh(form); })
-        .catch((err) => { group.label = t("Scroll.LoadFailed"); group.replaceChildren(); console.warn(`${ID} | compendium`, err); });
-      refresh(form);
-    },
-    buttons: [{ action: "plan", label: t("Scroll.Plan"), icon: "fa-solid fa-scroll", default: true, callback: (_e, button) => read(button.form, items) }, { action: "cancel", label: t("Cancel") }],
+    window: { title: t("Scroll.Title", { actor: actor.name }), icon: "fa-solid fa-scroll" }, position: { width: 660 }, content, rejectClose: false,
+    render: (_event, app) => wire(app.element.querySelector(".frinter-scroll")),
+    buttons: [{ action: "plan", label: t("Scroll.Plan"), icon: "fa-solid fa-campground", default: true, callback: read }, { action: "cancel", label: t("Cancel"), icon: "fa-solid fa-xmark" }],
   });
   if (!ask?.act) return;
   try {

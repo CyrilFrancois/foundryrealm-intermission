@@ -46,12 +46,12 @@ export const craftRankNeeded = (level) => (level >= 17 ? 4 : level >= 9 ? 3 : 1)
  * half paid, or lowered by the Income Earned value of the crafter's own level for each extra day.
  * A batch of up to four of the same consumable takes one set-up (Skills 37).
  */
-export function craftQuote({ priceCp = 0, itemLevel = 0, qty = 1, formula = false, consumable = false, extraDays = 0, magical = false, alchemical = false, uncommon = false }, who = {}) {
+export function craftQuote({ priceCp = 0, per = 1, itemLevel = 0, qty = 1, formula = false, consumable = false, extraDays = 0, magical = false, alchemical = false, uncommon = false }, who = {}) {
   const problems = [];
   const rank = who.skills?.crafting ?? 0;
   const n = int(qty, 1, 99);
   const batches = consumable ? Math.ceil(n / 4) : n;
-  const total = Math.max(0, Math.round(priceCp)) * n;
+  const total = share(priceCp, n, per);
   const half = Math.ceil(total / 2);
   const extra = int(extraDays, 0, 3650);
   const lower = extra * (rank ? incomeCp(who.level ?? 0, rank) : 0);
@@ -80,12 +80,15 @@ export function scrollQuote({ rank = 1, qty = 4, formula = false, spell = "", ba
 
 const f = (key, type, extra = {}) => ({ key, type, ...extra });
 const days = (max = 365) => f("days", "int", { min: 1, max, def: 1 });
+const PER = f("per", "int", { min: 1, max: 1000, def: 1, hidden: true }); // the price is for this many: pf2e prices ammunition by ten
+const share = (priceCp, qty, per = 1) => Math.ceil(Math.max(0, Math.round(priceCp)) * qty / per);
+const ITEM = f("uuid", "text", { hidden: true }); // the pf2e item dropped on the form: what lands in the inventory
 const RANK = f("rank", "int", { min: 1, max: 10, def: 1 });
 
 /** kind « character »: spends a character's days. kind « npc »: an NPC does it, on their own days. */
 export const CATALOGUE = [
   { id: "craft", kind: "character", skill: "crafting", place: "workshop", rule: rule("/Actions.aspx?ID=2385", "Player Core 237"),
-    fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("itemLevel", "int", { min: 0, max: 20, def: 1 }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("extraDays", "int", { min: 0, max: 365, def: 0 }), f("formula", "bool"), f("consumable", "bool"), f("magical", "bool"), f("alchemical", "bool"), f("uncommon", "bool")],
+    fields: [f("item", "text"), ITEM, PER, f("priceCp", "price", { required: true }), f("itemLevel", "int", { min: 0, max: 20, def: 1 }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("extraDays", "int", { min: 0, max: 365, def: 0 }), f("formula", "bool"), f("consumable", "bool"), f("magical", "bool"), f("alchemical", "bool"), f("uncommon", "bool")],
     check: (p) => ({ skill: "crafting", dc: DC_BY_LEVEL[p.itemLevel] + (p.uncommon ? UNCOMMON_DC : 0) }), quote: (p, c) => craftQuote(p, c.who) },
   { id: "craft-scroll", kind: "character", skill: "crafting", rule: rule("/Equipment.aspx?ID=2962", "GM Core 262"),
     // the hidden fields come from the sheet's « Craft scrolls » button: the spell, its own rank and rarity, its castings
@@ -119,8 +122,8 @@ export const CATALOGUE = [
   // An NPC's item is bought at its full Price (Rules 2146, 2617). The rules give no time for an NPC's work: the default
   // is Craft's own set-up of 2 days, which the GM changes on the entry.
   { id: "npc-forge", kind: "npc", place: "workshop", rule: rule("/Rules.aspx?ID=2617", "GM Core 48"),
-    fields: [f("item", "text"), f("priceCp", "price", { required: true }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("days", "int", { min: 1, max: 365, def: 2 })],
-    quote: (p) => ({ minutes: p.days * DAY, costCp: p.priceCp * p.qty, problems: p.priceCp ? [] : ["noPrice"] }) },
+    fields: [f("item", "text"), ITEM, PER, f("priceCp", "price", { required: true }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("days", "int", { min: 1, max: 365, def: 2 })],
+    quote: (p) => ({ minutes: p.days * DAY, costCp: share(p.priceCp, p.qty, p.per), problems: p.priceCp ? [] : ["noPrice"] }) },
   { id: "npc-potion", kind: "npc", place: "alchemist", rule: rule("/Equipment.aspx?ID=2943", "GM Core 259"),
     fields: [f("potion", "choice", { choices: HEALING_POTIONS.map((x) => x.id), def: "minor" }), f("qty", "int", { min: 1, max: 99, def: 1 }), f("days", "int", { min: 0, max: 365, def: 0 })],
     quote: (p) => ({ minutes: p.days * DAY, costCp: (HEALING_POTIONS.find((x) => x.id === p.potion)?.gp ?? 0) * GP * p.qty, problems: [] }) },

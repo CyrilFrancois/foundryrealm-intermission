@@ -4,6 +4,7 @@
 import { overview, activities, offers, rollRefusal, allowed } from "./core.js";
 import { DAY } from "./rules.js";
 import { entryId } from "./store.js";
+import { iconOf } from "./icons.js";
 import { activityName, entryText, skillName } from "./text.js";
 
 const refuse = (code) => { throw Object.assign(new Error(code), { code }); };
@@ -37,8 +38,8 @@ export function createApi(store, { t, lang, open = null }) {
   const row = (r) => {
     const check = seenCheck(r.check, store.user), e = r.entry;
     // « paying » is a stopped payment only for the client that pays; elsewhere it may be under way
-    const interrupted = ["paying", "refunding"].includes(e.status) && !!store.user.isActiveGM && !store.moving(e.id);
-    return { id: e.id, activity: e.act, name: activityName(r.def, t), what: entryText(e, t), kind: r.def?.kind ?? null, who: e.who, for: e.for, days: Math.round((r.minutes / DAY) * 100) / 100, of: store.state().days,
+    const interrupted = (["paying", "refunding"].includes(e.status) || e.got?.state === "giving") && !!store.user.isActiveGM && !store.moving(e.id);
+    return { id: e.id, activity: e.act, icon: iconOf(e.act), result: !e.got ? null : { state: e.got.state, items: e.got.items ?? [], cp: e.got.cp ?? 0 }, waits: r.waits, name: activityName(r.def, t), what: entryText(e, t), kind: r.def?.kind ?? null, who: e.who, for: e.for, days: Math.round((r.minutes / DAY) * 100) / 100, of: store.state().days,
       costCp: r.costCp, payer: e.payer, affordable: !r.tooDear, paid: e.status === "confirmed", interrupted, problems: r.why.map((w) => w.code).filter((c) => c !== "interrupted" || interrupted),
       check: check && { skill: check.skill, label: skillName(check.skill, t, store.state().characters.find((c) => c.id === r.check.by)), dc: check.dc, rolled: check.rolled, total: check.total, outcome: check.outcome } };
   };

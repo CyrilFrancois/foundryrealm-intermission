@@ -43,7 +43,8 @@
     "scripts/main.js"
   ],
   "styles": [
-    "styles/intermission.css"
+    "styles/intermission.css",
+    "styles/spells.css"
   ],
   "languages": [
     {
